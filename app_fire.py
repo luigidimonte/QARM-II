@@ -46,6 +46,9 @@ DEFAULTS.update(prefs=NO_PREF, rules=None, risk_manual=False,
                 **{f"hi_{t}": round(hi * 100, 6) for t, hi in zip(TICKERS, DEFAULT_UPPER)})
 DEFAULT_RULES_TEXT = (f"At most {opt.CONFIG['max_weight']:.0%} in any asset class, at most "
                       f"{opt.CONFIG['max_gold']:.0%} in gold; fully invested, no short selling.")
+HEDGE_COST_HELP = ("Hedging protects you from a falling US dollar. It costs roughly the difference between US "
+                   "and Swiss interest rates, because US rates have usually been higher. The figure is the "
+                   "average of the past years, not a forecast.")
 HEDGE_TEXT = ("Hedging removes the dollar/franc risk, but costs about the interest-rate gap between "
               "USD and CHF every year.")
 
@@ -717,18 +720,19 @@ def tab_probability(profile: fire.ClientProfile, sim: fire.WealthSimulation, gri
 
 
 def hedging_cards(x: np.ndarray, tickers: List[str], wealth: float, hedge_cost: float) -> None:
-    """USD/CHF exposure of the portfolio today, with the other hedging case for the same weights."""
+    """USD/CHF exposure of the portfolio today with and without the hedge (same weights), and the
+    yearly cost of the hedge."""
     hedged = bool(st.session_state["hedged"])
     fx = data.currency_exposure(x, tickers, hedged, wealth)
     with st.container(key="fp_fx"):
         c1, c2, c3 = st.columns(3)
-        other = (f"If unhedged, same portfolio: {pct(fx['unhedged'], 0)}" if hedged
-                 else f"If hedged, same portfolio: {pct(fx['hedged'], 0)}")
-        c1.metric("Exposed to currency risk", pct(fx["current"], 0), delta=other, delta_color="off")
-        c2.metric("Forward hedge (notional)", pct(fx["notional"], 0),
-                  delta=chf(fx["notional_chf"]) if fx["notional_chf"] else None, delta_color="off")
-        c3.metric("Estimated yearly hedging cost", pct(hedge_cost, 2) if hedged else "0%")
-        st.caption("EEM keeps the risk of its local currencies against the dollar; only USD/CHF is hedged.")
+        c1.metric("Share of portfolio exposed to currency risk (hedged)", pct(fx["hedged"], 0))
+        c2.metric("Share of portfolio exposed to currency risk (unhedged)", pct(fx["unhedged"], 0),
+                  delta=chf(fx["unhedged"] * wealth) if wealth > 0 else None, delta_color="off")
+        c3.metric("Estimated yearly hedging cost", pct(hedge_cost, 2) if hedged else "0%",
+                  help=HEDGE_COST_HELP)
+        st.caption("Only the dollar/franc risk is hedged. Emerging-market stocks (EEM) still carry the risk "
+                   "of their own local currencies.")
 
 
 def tab_portfolio(model: Dict, profile: fire.ClientProfile, path: pd.DataFrame, hedge_cost: float) -> None:

@@ -420,13 +420,16 @@ def test_hedging_cards_follow_the_weights_of_today(app, hedged, wealth):
              and "New target weight" not in t.value.columns)["Weight"].astype(float)
     usd = f"{w.drop('SMICHA.SW').sum():.0%}"
     m = {x.label: x for x in app.metric}
-    exposed, notional, cost = (m["Exposed to currency risk"], m["Forward hedge (notional)"],
-                               m["Estimated yearly hedging cost"])
+    with_hedge, without_hedge, cost = (m["Share of portfolio exposed to currency risk (hedged)"],
+                                       m["Share of portfolio exposed to currency risk (unhedged)"],
+                                       m["Estimated yearly hedging cost"])
+    assert with_hedge.value == "0%" and not with_hedge.proto.delta          # same for either choice
+    assert without_hedge.value == usd
+    assert without_hedge.proto.delta.startswith("CHF") == (wealth > 0)       # amount exposed without hedge
+    assert cost.help.startswith("Hedging protects you from a falling US dollar.")
     if hedged:
-        assert exposed.value == "0%" and exposed.proto.delta == f"If unhedged, same portfolio: {usd}"
-        assert notional.value == usd and cost.value.endswith("%") and cost.value != "0%"
-        assert (notional.proto.delta.startswith("CHF")) == (wealth > 0)
+        assert cost.value.endswith("%") and cost.value != "0%"
     else:
-        assert exposed.value == usd and exposed.proto.delta == "If hedged, same portfolio: 0%"
-        assert notional.value == "0%" and cost.value == "0%"
-    assert any("only USD/CHF is hedged" in c.value for c in app.caption)
+        assert cost.value == "0%"
+    assert "Forward hedge (notional)" not in m
+    assert any("Only the dollar/franc risk is hedged" in c.value for c in app.caption)

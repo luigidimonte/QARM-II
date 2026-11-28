@@ -331,8 +331,10 @@ border-color: {SLATE_BLUE};
 [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {{
 white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
 }}
-/* currency-hedging cards: labels, values and the second line stay on one line, no delta arrow */
-.st-key-fp_fx [data-testid="stMetricLabel"], .st-key-fp_fx [data-testid="stMetricLabel"] *,
+/* currency-hedging cards: long labels wrap between words into balanced lines and take the same
+   height in every card, so the values line up; values and the second line stay on one line, no delta arrow */
+.st-key-fp_fx [data-testid="stMetricLabel"] {{ min-height: 2.6em; align-items: flex-start; }}
+.st-key-fp_fx [data-testid="stMetricLabel"] p {{ text-wrap: balance; }}
 .st-key-fp_fx [data-testid="stMetricValue"], .st-key-fp_fx [data-testid="stMetricDelta"] {{
 white-space: nowrap !important;
 }}
