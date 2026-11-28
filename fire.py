@@ -46,7 +46,7 @@ class ClientProfile:
 
 
 def validate_profile(p: ClientProfile) -> Tuple[List[str], List[str]]:
-    """Return (errors, warnings) in plain language."""
+    """Return (errors, warnings)."""
     errors: List[str] = []
     warnings: List[str] = []
     if p.target_age <= p.age:
@@ -121,7 +121,7 @@ def gamma_bounds_from_sigma(sigma: np.ndarray, gammas: np.ndarray, weights: np.n
 
     `bounds` is opt.resampled_frontier_bounds(gammas, weights, sigma). User values are clipped to
     that feasible range; sigma_min <= sigma_max is enforced. A note is added when the range is
-    narrower than MIN_RISK_SPREAD (the glide path is then ~flat).
+    narrower than MIN_RISK_SPREAD (the glide path is then  approxflat).
     """
     sig_minus, sig_plus, _ = bounds
     d_min, d_max = default_sigma_range(sig_minus, sig_plus)
@@ -187,9 +187,8 @@ def target_portfolio(W, h: float, p: ClientProfile, grid: ResampledGrid, rf: Ris
     return r, H, g, opt.interp_weights(g, grid.gammas, grid.weights)
 
 
-# --------------------------------------------------------------------------------------
+
 # Project layer (NOT from the course slides): Monte Carlo simulation of wealth.
-# --------------------------------------------------------------------------------------
 
 def lognormal_parameters(mu: np.ndarray, sigma: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """(m, A) such that 1 + R = exp(m + A z), z ~ N(0, I), has mean 1 + mu and covariance sigma.

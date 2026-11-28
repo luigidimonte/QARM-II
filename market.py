@@ -1,8 +1,4 @@
-"""Market inputs besides prices: USD/CHF, US 1-year rate, Swiss Confederation curve, Swiss CPI.
-
-Every series is downloaded (FRED CSV endpoint, SNB data portal). If a download fails, the local
-copy in data/ is used and a warning with its last date is returned, to be shown in the UI.
-"""
+"""Market inputs besides prices: USD/CHF, US 1-year rate, Swiss Confederation curve, Swiss CPI."""
 from __future__ import annotations
 
 import io
@@ -27,7 +23,7 @@ TIMEOUT = 30
 Yields = Sequence[Tuple[float, float]]
 
 
-# ----------------------------------------------------------------------------- parsing
+# parsing
 def parse_fred(text: str, series: str) -> pd.Series:
     """Daily FRED series; holidays (empty values) are forward-filled."""
     df = pd.read_csv(io.StringIO(text), na_values=["."])
@@ -63,7 +59,7 @@ def parse_snb_cpi(text: str) -> pd.Series:
     return pd.Series(df["Value"].astype(float).values, index=pd.PeriodIndex(df["Date"], freq="M"), name="CPI")
 
 
-# ----------------------------------------------------------------------------- download with fallback
+#  download with fallback
 def _download(url: str) -> str:
     r = requests.get(url, timeout=TIMEOUT)
     r.raise_for_status()
@@ -116,7 +112,7 @@ def load_market() -> Market:
     return Market(fx, usd, curve, cpi, tuple(w for w in (w1, w2, w3, w4) if w))
 
 
-# ----------------------------------------------------------------------------- risk-free rate
+#  risk-free rate
 def zero_coupon(h: float, yields: Yields) -> float:
     """Z(h) by the interpolation of the Fixed Income and Credit Risk course.
 

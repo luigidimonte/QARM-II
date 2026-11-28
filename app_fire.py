@@ -268,7 +268,7 @@ def disclaimer_page() -> None:
 
 
 def text_page(page: str) -> None:
-    """FAQ or Disclaimer in place of the current screen, as an article, with Back at the top and bottom."""
+    """FAQ or Disclaimer."""
     with st.container(key="fp_page"):
         back_button("top")
         if page == "faq":
@@ -366,8 +366,7 @@ def hedge_toggle() -> None:
 
 
 def field(widget, label_text: str, key: str, *args, **kwargs):
-    """Widget whose answer is kept while its step is not on screen
-    (Streamlit forgets the state of widgets that are not displayed)."""
+    """Widget whose answer is kept while its step is not on screen"""
     wkey = "_" + key
     if wkey not in st.session_state:
         st.session_state[wkey] = st.session_state[key]
@@ -632,7 +631,7 @@ def questionnaire(rets: pd.DataFrame) -> None:
                    width="stretch")
 
 
-# ----------------------------------------------------------------------------- charts
+# charts
 HOVER_PCT = "Age %{x}<br>%{y:.1f}%<extra>%{fullData.name}</extra>"
 
 
@@ -789,7 +788,7 @@ def donut_chart(x: np.ndarray, tickers: List[str], wealth: Optional[float] = Non
   
 
 
-# ----------------------------------------------------------------------------- tables
+# tables
 PCT1 = "{:.1%}".format
 
 
@@ -813,7 +812,7 @@ def trade_table(row: pd.Series, tickers: List[str]) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
-# ----------------------------------------------------------------------------- tabs
+#  tabs
 def mc_caption(summary: Dict, sim: fire.WealthSimulation) -> str:
     return (f"Monte Carlo standard error of the chance by the target age: "
             f"±{summary['se_target'] * 100:.2f} percentage points "
@@ -980,7 +979,7 @@ def what_if(profile: fire.ClientProfile, sim: fire.WealthSimulation, grid: fire.
                                index=idx), hide_index=False, align="right")
 
 
-# ----------------------------------------------------------------------------- main
+#  main
 def main() -> None:
     init_state()
     hero = show_hero()                                # opening hero: first landing only, once per session

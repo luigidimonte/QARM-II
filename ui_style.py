@@ -11,7 +11,7 @@ import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
 import streamlit.components.v1 as components
-# ----------------------------------------------------------------------------- palette (single source)
+#  palette (single source)
 
 NAVY = "#111111" # editorial black: primary text and controls
 BLUE = "#7897C5" # restrained institutional blue accent
@@ -88,7 +88,7 @@ def show(fig: go.Figure, **kwargs) -> None:
     """Render a figure with our own template (Streamlit's theme would override the palette)."""
     st.plotly_chart(fig, theme=None, config={"displaylogo": False}, **kwargs)
 
-# ----------------------------------------------------------------------------- tables
+# tables
 
 WRAP_COLUMNS = ("Asset class",)         # long text columns: the only cells that may wrap (between words)
 
@@ -117,9 +117,9 @@ def show_table(df: pd.DataFrame, formats: Optional[Dict[str, Callable]] = None,
                                                       "min-width": "5.5rem"})
     st.table(sty)
 
-# ----------------------------------------------------------------------------- CSS
-
-# ----------------------------------------------------------------------------- opening hero (CSS)
+# CSS
+# Brief Explanation of the following code:
+# opening hero (CSS)
 # On the first landing screen the classic burgundy header (fp_hero) starts HERO_SVH svh tall with its
 # content (fp_head: title row + rotating facts) at the bottom, under the headline of hero_html; the
 # white page shows below its slanted edge. Scrolling brings fp_head up natively until it sits where the
@@ -821,7 +821,7 @@ scroll-behavior: auto !important;
 def inject_css() -> None:
     st.markdown(CSS, unsafe_allow_html=True)
 
-# ----------------------------------------------------------------------------- header with rotating facts
+# header with rotating facts
 
 # Slides 2..N of the header (slide 1 is the intro paragraph). Edit the texts here, in one place.
 FIRE_FACTS = [
@@ -946,7 +946,7 @@ def rotator_html(lead: str) -> str:
     return out
 
 
-# ----------------------------------------------------------------------------- opening hero and FAQ
+#  opening hero and FAQ
 HERO_HEADLINE = ("Financial Independence.", "Retire Early.")
 HERO_SUBTITLE = "Discover how to obtain it with our calculator"
 _CHEVRON = (f'<svg viewBox="0 0 24 24" fill="none" stroke="{ACCENT_BURGUNDY}" stroke-width="1.6" '
@@ -1064,7 +1064,7 @@ def hero_js(lerp: float = 0.12) -> str:
             .replace("__STRIPE__", HERO_STRIPE.removesuffix("px")))
 
 
-# (question, answer) of the FAQ panel. Edit the texts here, in one place.
+# (question, answer) of the FAQ panel. 
 FAQ: List[Tuple[str, str]] = [
     ("Why don't you invest in Swiss bonds?",
      "Swiss Confederation bonds are very safe, but today they yield very little: after inflation their "
