@@ -107,40 +107,62 @@ def test_preset_reaches_summary_and_start_over_returns_to_the_universe(app):
 import ui_style as ui  # noqa: E402
 
 
-def splash_shown(at) -> bool:
-    return any('class="fp-splash"' in m.value for m in at.markdown)
+def hero_shown(at) -> bool:
+    return any("<section class=\"fp-runway\"" in m.value for m in at.markdown)
+
+
+def hero_script_shown(at) -> bool:
+    return any("__fpHero" in c.proto.srcdoc for c in at.get("iframe"))
 
 
 def snapshot(at) -> dict:
     return {k: at.session_state[k] for k in at.session_state.filtered_state if not str(k).startswith("_")}
 
 
-@pytest.mark.parametrize("step", [UNIVERSE, WELCOME, WEALTH, PREFS, ASSUMPTIONS, SUMMARY, RESULTS])
-def test_faq_opens_on_every_screen_without_changing_the_state(app, monkeypatch, step):
+@pytest.mark.parametrize("step", [UNIVERSE, WELCOME, WEALTH, PREFS, ASSUMPTIONS, SUMMARY])
+def test_no_faq_before_the_results(app, step):
     app.session_state["step"] = step
+    app.run()
+    assert not app.exception and "FAQ" not in [b.label for b in app.button]
+
+
+def test_faq_on_the_results_without_changing_the_state(app, monkeypatch):
+    app.session_state["step"] = RESULTS
     app.run()
     calls = count_resampling(monkeypatch)
     before = snapshot(app)
     button(app, "FAQ").click().run()
     assert not app.exception and not app.error
     assert [e.label for e in app.expander][-len(ui.FAQ):] == [q for q, _ in ui.FAQ]
-    assert app.session_state["step"] == step and snapshot(app) == before
+    assert app.session_state["step"] == RESULTS and snapshot(app) == before
     assert calls == []                                  # no resampling (cache key unchanged)
 
 
-def test_splash_only_on_the_landing_screen(app):
+def test_hero_once_per_session_on_the_first_landing_only(app):
     app.run()
-    assert splash_shown(app)
+    assert hero_shown(app) and hero_script_shown(app) and not app.session_state["hero_seen"]
     button(app, "Let's start").click().run()
-    assert app.session_state["step"] == WELCOME and not splash_shown(app)
-    button(app, "Back").click().run()                   # landing again, without the splash
-    assert app.session_state["step"] == UNIVERSE and not splash_shown(app)
+    assert app.session_state["step"] == WELCOME and app.session_state["hero_seen"]
+    assert not hero_shown(app) and not hero_script_shown(app)
+    button(app, "Back").click().run()                   # landing again, without the hero
+    assert app.session_state["step"] == UNIVERSE and not hero_shown(app) and not hero_script_shown(app)
     for step in (WELCOME, WEALTH, SUMMARY, RESULTS):
         app.session_state["step"] = step
         app.run()
-        assert not splash_shown(app)
-    button(app, "Start over").click().run()             # Start over shows it again
-    assert app.session_state["step"] == UNIVERSE and splash_shown(app)
+        assert not hero_shown(app)
+    button(app, "Change my answers").click().run()
+    assert app.session_state["step"] == SUMMARY and not hero_shown(app)
+    app.session_state["step"] = RESULTS
+    app.run()
+    button(app, "Start over").click().run()             # not shown again in this session
+    assert app.session_state["step"] == UNIVERSE and not hero_shown(app)
+
+
+def test_hero_never_on_other_steps_even_if_not_seen(app):
+    for step in (WELCOME, WEALTH, PREFS, ASSUMPTIONS, SUMMARY, RESULTS):
+        app.session_state["step"] = step
+        app.run()
+        assert not app.session_state["hero_seen"] and not hero_shown(app) and not hero_script_shown(app)
 
 
 def test_wealth_question_wording(app):

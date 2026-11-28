@@ -61,6 +61,8 @@ FONT_URL = ("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700
             "&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap")
 FONT_STACK = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
 FONT_SERIF = "'Source Serif 4', Georgia, 'Times New Roman', serif"
+# splash title only: Apple's San Francisco through the system stack (never bundled or downloaded)
+SPLASH_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro", "Helvetica Neue", Inter, Arial, sans-serif'
 # ----------------------------------------------------------------------------- Plotly template
 
 pio.templates["fire"] = go.layout.Template(layout=go.Layout(
@@ -548,7 +550,7 @@ box-shadow: 0 6px 16px rgba(17,17,17,0.04);
 [data-testid="stExpander"] summary p {{ font-size: 1rem; font-weight: 500; color: var(--ink); }}
 /* Alerts */
 [data-testid="stAlert"], [data-testid="stAlertContainer"] {{ border-radius: {CARD_RADIUS} !important; }}
-/* FAQ: round burgundy button fixed on the right edge, on every screen (st.button key="fp_faq").
+/* FAQ: round burgundy button fixed on the right edge, on the results screen only (st.button key="fp_faq").
    Fixed elements must have no transformed ancestor: the button's own container is excluded from the
    fade-in animation above, and it is placed with top/right only (no transform). */
 .st-key-fp_faq {{
@@ -592,17 +594,17 @@ background: {ACCENT_BURGUNDY} !important;
 border-color: {HERO_TEXT} !important;
 box-shadow: 0 10px 24px rgba(17, 17, 17, 0.24);
 }}
-/* room for the button: below this width the content would reach the right edge. The extra padding is
-   kept in --fp-shift so the full-bleed burgundy blocks (header, splash) stay centred on the viewport. */
+/* room for the button where it is shown: below this width the content would reach the right edge. The
+   extra padding is kept in --fp-shift so the full-bleed burgundy header stays centred on the viewport. */
 @media (max-width: 1260px) {{
-[data-testid="stMainBlockContainer"], .block-container {{ padding-right: 5.2rem; --fp-shift: 1.35rem; }}
+.stApp:has(.st-key-fp_faq) [data-testid="stMainBlockContainer"] {{ padding-right: 5.2rem; --fp-shift: 1.35rem; }}
 }}
 @media (max-width: 720px) {{
 .st-key-fp_faq {{ right: 0.5rem; top: calc(50% - 1.5rem); }}
 .st-key-fp_faq button {{ width: 3rem !important; height: 3rem !important; }}
 .st-key-fp_faq button::before {{ font-size: 1.15rem; }}
 .st-key-fp_faq button p {{ font-size: 0.55rem !important; }}
-[data-testid="stMainBlockContainer"], .block-container {{ padding-right: 4rem; --fp-shift: 1.5rem; }}
+.stApp:has(.st-key-fp_faq) [data-testid="stMainBlockContainer"] {{ padding-right: 4rem; --fp-shift: 1.5rem; }}
 }}
 /* FAQ panel (st.dialog): app fonts, rounded */
 div[role="dialog"] {{ border-radius: {CARD_RADIUS} !important; }}
@@ -612,52 +614,154 @@ font-family: {FONT_SERIF} !important; font-size: 1.6rem !important; font-weight:
 letter-spacing: -0.01em; color: var(--ink) !important;
 }}
 div[role="dialog"] [data-testid="stExpander"] p {{ font-family: {FONT_STACK}; }}
-/* Opening splash (landing screen only, part of the page flow): full-viewport burgundy, title centred */
-.fp-splash {{
+
+/* ---------------------------------------------------------------- opening hero ("curtain reveal")
+   Shown once per session on the landing screen (hero_html). Without JavaScript, or with reduced motion,
+   it is a plain full-height burgundy block that scrolls away. hero_js adds .is-live: the block becomes a
+   scroll runway with a sticky stage whose children are driven by the scroll progress (transform/opacity,
+   plus the card's radius and clip-path). On this screen the page is full width (width: 100%, no viewport-width units). */
+.stApp:has([data-fp-hero]) [data-testid="stMain"] {{ overflow-x: hidden; }}
+.stApp:has([data-fp-hero]) [data-testid="stMainBlockContainer"] {{
+max-width: none; padding-left: 0; padding-right: 0;
+}}
+.stApp:has([data-fp-hero]) .st-key-fp_hero {{
+width: 100% !important; max-width: 100% !important; left: 0; right: auto; margin-left: 0; margin-right: 0;
+box-shadow: none; position: relative; z-index: 2;
+}}
+.stApp:has([data-fp-hero]) .st-key-fp_quiz {{
+box-sizing: border-box; max-width: calc(820px + 5rem); padding: 0 2.5rem; position: relative; z-index: 2;
+}}
+@media (max-width: 720px) {{
+.stApp:has([data-fp-hero]) .st-key-fp_quiz {{ padding: 0 1rem; }}
+}}
+/* the fixed Streamlit header melts away: the burgundy runs to the top edge */
+.stApp:has([data-fp-hero]) header[data-testid="stHeader"] {{
+background: transparent !important; box-shadow: none !important; pointer-events: none;
+}}
+/* the hero's own element container: no fade-in transform, flush with the top edge */
+[data-testid="stMainBlockContainer"] > div > div > div:has([data-fp-hero]),
+[data-testid="stElementContainer"]:has([data-fp-hero]) {{ animation: none !important; margin-top: -1rem; }}
+/* live: the landing content overlaps the last screen of the runway and is faded in by hero_js, so
+   the end of the runway lands exactly on it (no dead space, no jump) */
+[data-testid="stElementContainer"]:has(.fp-runway.is-live) {{ margin-bottom: -100vh; margin-bottom: -100svh; }}
+.stApp:has(.fp-runway.is-live) .st-key-fp_hero,
+.stApp:has(.fp-runway.is-live) .st-key-fp_quiz {{ animation: none !important; will-change: transform, opacity; }}
+.fp-runway {{ position: relative; width: 100%; }}
+.fp-runway.is-live {{ height: 250vh; height: 250svh; }}
+.fp-stage {{
 position: relative;
-z-index: 1;            /* above the upward burgundy shadow of the header that follows it */
-width: 100vw;
-margin-left: calc(50% - 50vw + var(--fp-shift, 0px));
-margin-top: -1rem;
 height: 100vh;
 height: 100svh;
-box-sizing: border-box;
+width: 100%;
+overflow: hidden;
 display: flex;
 align-items: center;
 justify-content: center;
-padding: 4rem 1.5rem;
-background: {ACCENT_BURGUNDY};
-box-shadow: 0 -6rem 0 0 {ACCENT_BURGUNDY};
+pointer-events: none;
+animation: fpHeroFade 700ms var(--ease) both;
 }}
-.fp-splash-title {{
-font-family: {FONT_SERIF} !important;
-font-size: clamp(3rem, 9vw, 7.5rem);
-font-weight: 400;
-line-height: 1.05;
-letter-spacing: -0.015em;
-color: {HERO_TEXT};
-text-align: center;
-overflow-wrap: break-word;
-max-width: 100%;
-}}
-@keyframes fpBounce {{
-0%, 100% {{ transform: translate(-50%, 0); }}
-50% {{ transform: translate(-50%, 8px); }}
-}}
-.fp-splash-cue {{
+.fp-runway.is-live .fp-stage {{ position: sticky; top: 0; animation: none; }}
+@keyframes fpHeroFade {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
+.fp-card {{
 position: absolute;
-left: 50%;
-bottom: 1.6rem;
-width: 2rem;
-height: 2rem;
-opacity: 0.7;
-animation: fpBounce 2.4s ease-in-out infinite;
+inset: 0;
+overflow: hidden;
+background: {ACCENT_BURGUNDY};
+transform-origin: 50% 50%;
+will-change: transform, opacity;
 }}
-.fp-splash-cue svg {{ display: block; width: 100%; height: 100%; }}
-/* the header's upward shadow (it covers the gap above it) would paint over the bottom of the splash */
-.stApp:has(.fp-splash) .st-key-fp_hero {{ box-shadow: none; }}
-/* on the splash screen the fixed Streamlit header melts into the burgundy */
-.stApp:has(.fp-splash) header[data-testid="stHeader"] {{ background: {ACCENT_BURGUNDY} !important; box-shadow: none !important; }}
+/* slow, low-contrast drifting glow in a lighter burgundy, plus a faint grain */
+.fp-glow {{
+position: absolute;
+inset: -30%;
+background:
+  radial-gradient(closest-side at 32% 38%, rgba(168, 52, 68, 0.55), rgba(168, 52, 68, 0) 70%),
+  radial-gradient(closest-side at 70% 66%, rgba(140, 36, 52, 0.50), rgba(140, 36, 52, 0) 72%);
+animation: fpDrift 26s ease-in-out infinite alternate;
+will-change: transform;
+}}
+@keyframes fpDrift {{
+0% {{ transform: translate3d(-6%, -4%, 0) rotate(0deg); }}
+50% {{ transform: translate3d(5%, 3%, 0) rotate(6deg); }}
+100% {{ transform: translate3d(-2%, 6%, 0) rotate(-4deg); }}
+}}
+.fp-grain {{
+position: absolute;
+inset: 0;
+opacity: 0.07;
+mix-blend-mode: overlay;
+background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}}
+.fp-title {{
+position: relative;
+z-index: 1;
+margin: 0;
+padding: 0 1.5rem;
+max-width: 100%;
+box-sizing: border-box;
+text-align: center;
+font-family: {SPLASH_FONT} !important;
+font-size: clamp(3rem, 9vw, 8rem);
+font-weight: 700;
+line-height: 1.02;
+letter-spacing: -0.025em;
+color: {HERO_TEXT};
+overflow-wrap: break-word;
+will-change: transform, opacity;
+}}
+.fp-tagline {{
+position: absolute;
+z-index: 1;
+left: 0;
+right: 0;
+top: 58%;
+padding: 0 1.5rem;
+text-align: center;
+font-family: {SPLASH_FONT};
+font-size: clamp(0.95rem, 1.5vw, 1.15rem);
+font-weight: 500;
+letter-spacing: 0.01em;
+color: rgba(255, 255, 255, 0.82);
+opacity: 0;
+will-change: transform, opacity;
+}}
+.fp-cue {{
+position: absolute;
+z-index: 1;
+left: 0;
+right: 0;
+bottom: 1.6rem;
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 0.35rem;
+color: {HERO_TEXT};
+opacity: 0.7;
+will-change: opacity;
+}}
+.fp-cue span {{
+font-family: {SPLASH_FONT};
+font-size: 0.8rem;
+font-weight: 500;
+font-variant: all-small-caps;
+letter-spacing: 0.22em;
+}}
+.fp-chevron {{ width: 1.6rem; height: 1.6rem; animation: fpBounce 2.4s ease-in-out infinite; }}
+.fp-chevron svg {{ display: block; width: 100%; height: 100%; }}
+@keyframes fpBounce {{
+0%, 100% {{ transform: translateY(0); }}
+50% {{ transform: translateY(7px); }}
+}}
+/* landing elements revealed once by hero_js (IntersectionObserver), staggered */
+.fp-reveal {{
+opacity: 0;
+transform: translate3d(0, 24px, 0);
+transition: opacity 700ms var(--ease), transform 700ms var(--ease);
+}}
+.fp-reveal.fp-in {{ opacity: 1; transform: none; }}
+@media (max-width: 720px) {{
+.fp-runway.is-live {{ height: 200vh; height: 200svh; }}
+}}
 /* Accessibility */
 @media (prefers-reduced-motion: reduce) {{
 *, ::before, ::after {{
@@ -798,17 +902,155 @@ def rotator_html(lead: str) -> str:
     return out
 
 
-# ----------------------------------------------------------------------------- opening splash and FAQ
-SPLASH_TITLE = "FIRE Planner"
+# ----------------------------------------------------------------------------- opening hero and FAQ
+HERO_TITLE = "FIRE Planner"
+HERO_TAGLINE = "Plan your path to financial independence"
 _CHEVRON = (f'<svg viewBox="0 0 24 24" fill="none" stroke="{HERO_TEXT}" stroke-width="1.5" '
             f'stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 12 16 19 9"/></svg>')
 
 
-def hero_html(title: str = SPLASH_TITLE) -> str:
-    """Full-viewport burgundy opening block of the landing screen: the title and a scroll cue only."""
-    return (f'<section class="fp-splash" aria-label="{html.escape(title)}">'
-            f'<div class="fp-splash-title" role="heading" aria-level="1">{html.escape(title)}</div>'
-            f'<div class="fp-splash-cue" aria-hidden="true">{_CHEVRON}</div></section>')
+def hero_html(title: str = HERO_TITLE, tagline: str = HERO_TAGLINE) -> str:
+    """Opening hero of the landing screen (CSS above). Static and readable on its own; hero_js turns it
+    into the scroll-driven curtain reveal."""
+    return (f'<section class="fp-runway" data-fp-hero aria-label="{html.escape(title)}">'
+            f'<div class="fp-stage">'
+            f'<div class="fp-card"><div class="fp-glow"></div><div class="fp-grain"></div></div>'
+            f'<div class="fp-title" role="heading" aria-level="1">{html.escape(title)}</div>'
+            f'<div class="fp-tagline" aria-hidden="true">{html.escape(tagline)}</div>'
+            f'<div class="fp-cue" aria-hidden="true"><span>Scroll</span>'
+            f'<div class="fp-chevron">{_CHEVRON}</div></div>'
+            f'</div></section>')
+
+
+# Runs in a height-0 component iframe (same origin) and drives the hero in the PARENT document. Phases of
+# the scroll progress p over the runway: A 0-0.35 (title, cue fades out after 0.05), B 0.35-0.8 (title
+# shrinks, rises and fades; the burgundy becomes a rounded card with a slanted bottom edge), C 0.8-1
+# (the card lifts away, the landing content rises into place). Inertia: p follows the scroll with a lerp
+# per animation frame. Never blocks native scrolling. One instance at a time (window.__fpHero), cleaned up
+# when the iframe goes away or the hero leaves the page.
+_HERO_JS = """<!doctype html><html><head><meta charset="utf-8"></head><body><script>
+(function () {
+  var P = window.parent, D;
+  try { D = P.document; } catch (e) { return; }
+  if (P.__fpHero) { try { P.__fpHero.destroy(); } catch (e) {} }
+  var runway = D.querySelector("[data-fp-hero]");
+  if (!runway) return;
+  if (P.matchMedia && P.matchMedia("(prefers-reduced-motion: reduce)").matches) return;   // static block
+  var stage = runway.querySelector(".fp-stage"), card = runway.querySelector(".fp-card"),
+      title = runway.querySelector(".fp-title"), tagline = runway.querySelector(".fp-tagline"),
+      cue = runway.querySelector(".fp-cue");
+  var follow = [D.querySelector(".st-key-fp_hero"), D.querySelector(".st-key-fp_quiz")].filter(Boolean);
+  var LERP = __LERP__, alive = true, raf = 0, cur = 0, target = 0, io = null, revealing = false, items = [];
+
+  runway.classList.add("is-live");
+  function findScroller() {            // Streamlit scrolls inside its main section, not the window
+    var sels = ['[data-testid="stMain"]', "section.main", '[data-testid="stAppViewContainer"]'];
+    for (var i = 0; i < sels.length; i++) {
+      var el = D.querySelector(sels[i]);
+      if (!el) continue;
+      var oy = P.getComputedStyle(el).overflowY;
+      if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight) return el;
+    }
+    return null;                        // the window scrolls
+  }
+  var sc = findScroller(), src = sc || P;
+
+  function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+  function seg(p, a, b) { return clamp((p - a) / (b - a)); }
+  function outCubic(t) { return 1 - Math.pow(1 - t, 3); }
+  function inOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+  function measure() {
+    var top = sc ? sc.getBoundingClientRect().top : 0, vh = sc ? sc.clientHeight : P.innerHeight;
+    var span = runway.offsetHeight - vh;
+    target = span > 0 ? clamp((top - runway.getBoundingClientRect().top) / span) : 1;
+  }
+  function render(p) {
+    var b = inOutCubic(seg(p, 0.35, 0.8)), c = outCubic(seg(p, 0.8, 1));
+    cue.style.opacity = String(0.7 * (1 - seg(p, 0.05, 0.12)));
+    title.style.transform = "translate3d(0," + (-16 * b).toFixed(3) + "vh,0) scale(" + (1 - 0.45 * b).toFixed(4) + ")";
+    title.style.opacity = String(1 - outCubic(seg(p, 0.42, 0.78)));
+    var t = seg(p, 0.42, 0.52) * (1 - seg(p, 0.62, 0.72));
+    tagline.style.opacity = String(t);
+    tagline.style.transform = "translate3d(0," + (12 * (1 - seg(p, 0.42, 0.6))).toFixed(2) + "px,0)";
+    var k = 1 - 0.06 * b, slant = 16 * outCubic(seg(p, 0.33, 0.5)) * (1 - inOutCubic(seg(p, 0.55, 0.8)));
+    card.style.transform = "translate3d(0," + (-20 * c).toFixed(3) + "vh,0) scale(" + k.toFixed(4) + ")";
+    card.style.borderRadius = (32 * b / k).toFixed(2) + "px";
+    card.style.clipPath = "polygon(0 0,100% 0,100% " + (100 - slant).toFixed(3) + "%,0 100%)";
+    card.style.opacity = String(1 - outCubic(seg(p, 0.8, 0.92)));     // gone before the content settles
+    for (var i = 0; i < follow.length; i++) {
+      follow[i].style.opacity = String(c);
+      follow[i].style.transform = c >= 1 ? "" : "translate3d(0," + (8 * (1 - c)).toFixed(3) + "vh,0)";
+    }
+    if (p > 0.97) reveal();
+  }
+  function tick() {
+    raf = 0;
+    if (!alive) return;
+    if (!runway.isConnected) { destroy(); return; }
+    cur += (target - cur) * LERP;
+    if (Math.abs(target - cur) < 0.0005) cur = target;
+    render(cur);
+    if (cur !== target) raf = P.requestAnimationFrame(tick);
+  }
+  function onScroll() {
+    if (!alive) return;
+    if (!runway.isConnected) { destroy(); return; }
+    measure();
+    if (!raf) raf = P.requestAnimationFrame(tick);
+  }
+
+  // landing elements: hidden now (the container is faded out anyway), revealed once, staggered
+  var quiz = D.querySelector(".st-key-fp_quiz");
+  if (quiz) {
+    items = [].slice.call(quiz.querySelectorAll('[data-testid="stElementContainer"]')).filter(function (el) {
+      return !el.querySelector('[data-testid="stElementContainer"]') && el.offsetHeight > 0;
+    });
+    items.forEach(function (el) { el.classList.add("fp-reveal"); });
+  }
+  function reveal() {
+    if (revealing) return;
+    revealing = true;
+    if (!items.length) return;
+    if (!P.IntersectionObserver) { items.forEach(function (el) { el.classList.add("fp-in"); }); return; }
+    io = new P.IntersectionObserver(function (entries) {
+      var k = 0;
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        e.target.style.transitionDelay = (60 * k++) + "ms";
+        e.target.classList.add("fp-in");
+        io.unobserve(e.target);
+      });
+    }, { root: sc, threshold: 0.05 });
+    items.forEach(function (el) { io.observe(el); });
+  }
+
+  function destroy() {
+    if (!alive) return;
+    alive = false;
+    if (raf) P.cancelAnimationFrame(raf);
+    src.removeEventListener("scroll", onScroll);
+    P.removeEventListener("resize", onScroll);
+    if (io) io.disconnect();
+    follow.forEach(function (el) { el.style.opacity = ""; el.style.transform = ""; });
+    items.forEach(function (el) { el.classList.remove("fp-reveal", "fp-in"); el.style.transitionDelay = ""; });
+    [card, title, tagline, cue].forEach(function (el) { el.removeAttribute("style"); });
+    runway.classList.remove("is-live");
+    if (P.__fpHero === api) P.__fpHero = null;
+  }
+  var api = { destroy: destroy };
+  P.__fpHero = api;
+  window.addEventListener("pagehide", destroy);
+  src.addEventListener("scroll", onScroll, { passive: true });
+  P.addEventListener("resize", onScroll, { passive: true });
+  measure(); cur = target; render(cur);
+})();
+</script></body></html>"""
+
+
+def hero_js(lerp: float = 0.1) -> str:
+    """Page for st.components.v1.html(..., height=0): the scroll handler of the hero (see _HERO_JS)."""
+    return _HERO_JS.replace("__LERP__", json.dumps(lerp))
 
 
 # (question, answer) of the FAQ panel. Edit the texts here, in one place.

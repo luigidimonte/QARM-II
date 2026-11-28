@@ -13,6 +13,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
 
 import data
 import fire
@@ -41,7 +42,7 @@ DEFAULTS: Dict = dict(PRESETS["Mid career (40)"], name="", swr=4.0, infl=1.0,
 NO_PREF, OWN_PREF = "No preference", "Yes"
 PREF_QUESTION = "Do you have preferences about where you would like to be invested?"
 DEFAULT_LOWER, DEFAULT_UPPER = (tuple(float(v) for v in b) for b in opt.weight_bounds(TICKERS))
-DEFAULTS.update(prefs=NO_PREF, rules=None, risk_manual=False, splash=True,
+DEFAULTS.update(prefs=NO_PREF, rules=None, risk_manual=False, hero_seen=False,
                 **{f"lo_{t}": round(lo * 100, 6) for t, lo in zip(TICKERS, DEFAULT_LOWER)},
                 **{f"hi_{t}": round(hi * 100, 6) for t, hi in zip(TICKERS, DEFAULT_UPPER)})
 DEFAULT_RULES_TEXT = (f"At most {opt.CONFIG['max_weight']:.0%} in any asset class, at most "
@@ -184,15 +185,14 @@ def go_to(step: int) -> None:
 
 
 def start_questionnaire() -> None:
-    """"Let's start": the opening splash is not shown again (e.g. after Back from Welcome)."""
-    st.session_state["splash"] = False
+    """"Let's start": the opening hero has been seen and is not shown again in this session."""
+    st.session_state["hero_seen"] = True
     go_to(WELCOME)
 
 
-def start_over() -> None:
-    """"Start over": back to the landing screen, with its opening splash."""
-    st.session_state["splash"] = True
-    go_to(UNIVERSE_STEP)
+def show_hero() -> bool:
+    """The opening hero: once per session, on the first landing screen only (not after Back or Start over)."""
+    return st.session_state["step"] == UNIVERSE_STEP and not st.session_state["hero_seen"]
 
 
 @st.dialog("Frequently asked questions", width="large")
@@ -204,7 +204,7 @@ def faq_dialog() -> None:
 
 
 def faq_button() -> None:
-    """Round FAQ button fixed on the right edge (styled in ui_style.py), on every screen."""
+    """Round FAQ button fixed on the right edge (styled in ui_style.py), on the results screen only."""
     if st.button("FAQ", key="fp_faq"):
         faq_dialog()
 
@@ -887,9 +887,9 @@ def what_if(profile: fire.ClientProfile, sim: fire.WealthSimulation, grid: fire.
 # ----------------------------------------------------------------------------- main
 def main() -> None:
     init_state()
-    faq_button()
-    if st.session_state["step"] == UNIVERSE_STEP and st.session_state["splash"]:
-        st.markdown(ui.hero_html(), unsafe_allow_html=True)          # opening splash, landing only
+    hero = show_hero()
+    if hero:
+        st.markdown(ui.hero_html(), unsafe_allow_html=True)          # opening hero, first landing only
     ui.header(
         "FIRE Planner",
         "<strong>FIRE</strong> (<em>Financial Independence, Retire Early</em>) means building enough "
@@ -903,6 +903,8 @@ def main() -> None:
     if st.session_state["step"] == UNIVERSE_STEP:     # intro screen: no data download, no computation
         with st.container(key="fp_quiz"):
             universe_screen()
+        if hero:                                      # scroll handler of the hero (height-0 iframe)
+            components.html(ui.hero_js(), height=0)
         return
 
     lower, upper = current_bounds()
@@ -947,7 +949,8 @@ def main() -> None:
     if name:
         head.subheader(f"{name}, here is your plan", anchor=False)
     top1.button("Change my answers", on_click=go_to, args=(SUMMARY,), width="stretch", key="fp_change")
-    top2.button("Start over", on_click=start_over, width="stretch", key="fp_restart")
+    top2.button("Start over", on_click=go_to, args=(UNIVERSE_STEP,), width="stretch", key="fp_restart")
+    faq_button()
 
     profile = profile_from_state()
     errors, warns = fire.validate_profile(profile)

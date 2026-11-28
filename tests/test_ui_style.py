@@ -55,7 +55,23 @@ def test_faq_has_nine_complete_entries():
         assert question.strip().endswith("?") and answer.strip()
 
 
-def test_hero_html_has_only_the_title_and_the_scroll_cue():
+def test_hero_html_is_a_static_block_with_title_and_scroll_cue():
     markup = ui.hero_html()
-    assert "FIRE Planner" in markup and 'class="fp-splash"' in markup and "fp-splash-cue" in markup
-    assert "<button" not in markup and "<p>" not in markup and "<p " not in markup
+    assert "data-fp-hero" in markup and 'class="fp-stage"' in markup
+    assert ">FIRE Planner</div>" in markup and ">Scroll</span>" in markup and "fp-chevron" in markup
+    assert "is-live" not in markup                      # the scroll-driven mode is switched on by hero_js only
+    assert "<button" not in markup and "<script" not in markup
+
+
+def test_hero_js_drives_the_parent_document_and_cleans_up():
+    page = ui.hero_js()
+    assert "<script>" in page and "__LERP__" not in page and "var LERP = 0.1" in page
+    assert "window.parent" in page and '[data-testid="stMain"]' in page
+    assert "prefers-reduced-motion" in page                # static block with reduced motion
+    assert "passive: true" in page and "preventDefault" not in page   # never blocks native scrolling
+    assert "removeEventListener" in page and "pagehide" in page and "__fpHero" in page
+
+
+def test_splash_title_uses_the_system_font_stack_only():
+    assert ui.SPLASH_FONT.startswith("-apple-system, BlinkMacSystemFont")
+    assert ".fp-title {" in ui.CSS and "100vw" not in ui.CSS[ui.CSS.index("opening hero"):]
