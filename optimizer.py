@@ -1,20 +1,4 @@
 """Constrained mean-variance optimisation, written as in the course labs (numpy and scipy only).
-
-Lab Markowitz LN1:  QP(x, sigma, mu, gamma) minimised with scipy.optimize.minimize under
-                    LinearConstraints; volatility target solved with fsolve (sigma-problem).
-Lab Stability LN3:  no short-selling constraint, tight tolerance (tol, maxiter) and resampling of
-                    the efficient frontier (draw, re-estimate, loop over gamma, average weights).
-
-gamma-problem (LN 1):  x*(gamma) = argmin 1/2 x'Sigma x - gamma x'mu
-                       u.c. 1'x = 1, lower <= x <= upper (per-asset vectors, lower >= 0)
-Default rules: 0 <= x_i <= 0.30, x_gold <= 0.15; a client may set its own lower and upper.
-gamma is the risk TOLERANCE (gamma >= 0); gamma = 0 gives the constrained minimum-variance
-portfolio.
-sigma-problem (LN 1): find gamma such that sigma(x*(gamma)) = sigma*, by root finding.
-Resampling (LN 3 slides 11-12, Michaud 2007), steps 1-4: resample_draws and resample_weights.
-The risk targets of the plan are hit on the RESAMPLED frontier (the weights actually held):
-solve_sigma_resampled finds gamma such that the averaged weights, evaluated with the original
-mu and Sigma, have volatility sigma*. solve_sigma (point frontier) only builds the gamma grid.
 """
 from __future__ import annotations
 
@@ -26,13 +10,13 @@ from scipy.optimize import LinearConstraint, fsolve, minimize
 CONFIG: Dict = {
     # DEFAULT rules only; a client's own rules are passed as config["lower"] / config["upper"]
     # ({ticker: weight}), see weight_bounds. Long-only and full investment are always enforced.
-    # Project assumption (not from the course): 30% cap per asset for diversification; gold
+    # Project assumption: 30% cap per asset for diversification; gold
     # capped at 15% because its historical return in the sample window (2004-2026) is
     # exceptionally high for an asset without cash flows.
     # No minimum weight by default (x_i >= 0, long-only), no gold minimum.
     "max_weight": 0.30,      # x_i <= 30% for every asset
     "gold_ticker": "GLD",
-    "max_gold": 0.15,        # x_gold <= 15% (applies only if gold is in the universe)
+    "max_gold": 0.15,        # x_gold <= 15%
     "n_resamples": 1000,     # K draws of the resampling
     "n_grid": 40,
     "seed": 42,
@@ -43,12 +27,7 @@ _FEAS_TOL = 1e-8             # largest accepted violation of a constraint by a m
 
 
 def weight_bounds(tickers: List[str], config: Dict = CONFIG) -> Tuple[np.ndarray, np.ndarray]:
-    """Per-asset bounds (lower, upper) with lower <= x <= upper.
-
-    Default rules from config: 0 <= x_i <= max_weight for every asset, x_gold <= max_gold if the
-    gold ticker is in the universe. config["lower"] and config["upper"] ({ticker: weight})
-    replace the default of the tickers they contain (client preferences).
-    """
+    """Per-asset bounds (lower, upper) with lower <= x <= upper."""
     gold = config["gold_ticker"]
     lower = np.zeros(len(tickers))
     upper = np.array([config["max_gold"] if t == gold else config["max_weight"] for t in tickers], float)
@@ -60,8 +39,8 @@ def weight_bounds(tickers: List[str], config: Dict = CONFIG) -> Tuple[np.ndarray
 
 def feasibility_problems(tickers: List[str], config: Dict = CONFIG,
                          names: Optional[Dict[str, str]] = None) -> List[str]:
-    """Plain-language reasons why no fully invested portfolio satisfies the bounds (empty if fine).
-    names maps a ticker to the asset class shown in the messages."""
+    #Plain-language reasons why no fully invested portfolio satisfies the bounds.
+    #names maps a ticker to the asset class shown in the messages.
     names = names or {}
     lower, upper = weight_bounds(tickers, config)
     problems: List[str] = []
@@ -82,20 +61,20 @@ def feasibility_problems(tickers: List[str], config: Dict = CONFIG,
 
 def check_feasibility(tickers: List[str], config: Dict = CONFIG,
                       names: Optional[Dict[str, str]] = None) -> None:
-    """Raise ValueError (plain-language message) if the constraints cannot be met."""
+    #Raise ValueError if the constraints cannot be met.
     problems = feasibility_problems(tickers, config, names)
     if problems:
         raise ValueError(" ".join(problems))
 
 
 def QP(x, sigma, mu, gamma):
-    """Quadratic programming function (Lab Markowitz LN1)."""
+    #Quadratic programming function
     v = 0.5 * x.T @ sigma @ x - gamma * x.T @ mu
     return v
 
 
 def portfolio_constraints(tickers: List[str], config: Dict = CONFIG) -> List[LinearConstraint]:
-    """Fully invested and lower <= x <= upper (LinearConstraint with vector bounds, as in the labs)."""
+    #Fully invested and lower <= x <= upper
     check_feasibility(tickers, config)
     n = len(tickers)
     lower, upper = weight_bounds(tickers, config)
@@ -104,13 +83,13 @@ def portfolio_constraints(tickers: List[str], config: Dict = CONFIG) -> List[Lin
 
 
 def portfolio_stats(x: np.ndarray, mu: np.ndarray, sigma: np.ndarray) -> Tuple[float, float]:
-    """Expected return mu(x) = x'mu and volatility sigma(x) = sqrt(x'Sigma x)."""
+    #Expected return mu(x) = x'mu and volatility sigma(x) = sqrt(x'Sigma x).
     x, mu, sigma = np.asarray(x), np.asarray(mu), np.asarray(sigma)
     return float(x @ mu), float(np.sqrt(max(x @ sigma @ x, 0.0)))
 
 
 def constraints_hold(x: np.ndarray, constraints: List[LinearConstraint], tol: float = _FEAS_TOL) -> bool:
-    """True if lb - tol <= A x <= ub + tol for every LinearConstraint."""
+    #True if lb - tol <= A x <= ub + tol for every LinearConstraint.
     for c in constraints:
         Ax = np.atleast_2d(c.A) @ x
         if np.any(Ax < c.lb - tol) or np.any(Ax > c.ub + tol):
@@ -119,7 +98,7 @@ def constraints_hold(x: np.ndarray, constraints: List[LinearConstraint], tol: fl
 
 
 def box_bounds(constraints: List[LinearConstraint], n: int) -> Tuple[np.ndarray, np.ndarray]:
-    """Per-asset bounds (lower, upper) contained in the constraints: rows with a single 1."""
+    #Per-asset bounds (lower, upper) contained in the constraints: rows with a single 1.
     lower, upper = np.zeros(n), np.ones(n)
     for c in constraints:
         A = np.atleast_2d(c.A)
@@ -131,8 +110,8 @@ def box_bounds(constraints: List[LinearConstraint], n: int) -> Tuple[np.ndarray,
 
 
 def retry_start(x0: np.ndarray, constraints: List[LinearConstraint]) -> np.ndarray:
-    """Second starting point for minimize: equal weights, or, if x0 already is equal weights,
-    equal weights moved inside the per-asset bounds: lower + t (upper - lower) with sum 1."""
+    #Second starting point for minimize: equal weights, or, if x0 already is equal weights,
+    #equal weights moved inside the per-asset bounds: lower + t (upper - lower) with sum 1.
     n = len(x0)
     equal = np.ones(n) / n
     if not np.allclose(x0, equal):
@@ -144,10 +123,9 @@ def retry_start(x0: np.ndarray, constraints: List[LinearConstraint]) -> np.ndarr
 
 def efficient_frontier(x0: np.ndarray, mu: np.ndarray, sigma: np.ndarray, gam: float,
                        constraints: List[LinearConstraint]) -> Tuple[float, float, np.ndarray]:
-    """Return, volatility and weights of the efficient portfolio at gam, starting from x0
-    (efficient_frontier2 of Lab Stability LN3, with a tighter tolerance).
+    #Return, volatility and weights of the efficient portfolio at gam, starting from x0
 
-    With tol close to machine precision minimize may stop with a non-success status (e.g. 8,
+    """With tol close to machine precision minimize may stop with a non-success status (e.g. 8,
     "positive directional derivative in linesearch") although it has reached the optimum, so the
     status is not the test: a solution is accepted only if all constraints hold within 1e-8.
     Otherwise minimize is run once more from a different start (retry_start); if that fails too,
@@ -182,15 +160,15 @@ def frontier_weights(mu: np.ndarray, sigma: np.ndarray, gammas: np.ndarray,
 
 def target_vol(x, target: float, mu: np.ndarray, sigma: np.ndarray,
                constraints: List[LinearConstraint]) -> float:
-    """Volatility of the efficient portfolio at gamma = x minus the target (Lab Markowitz LN1)."""
+    #Volatility of the efficient portfolio at gamma = x minus the target.
     x0 = np.ones(len(mu)) / len(mu)
     return efficient_frontier(x0, mu, sigma, np.asarray(x).item(), constraints)[1] - target
 
 
 def max_return_portfolio(mu: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> np.ndarray:
-    """End of the constrained frontier (gamma -> infinity): the fully invested portfolio with the
-    highest x'mu under lower <= x <= upper. Start from the minimum weights and give the rest of
-    the budget to the assets with the highest mu, each up to its maximum."""
+    #End of the constrained frontier (gamma -> infinity): the fully invested portfolio with the
+    #highest x'mu under lower <= x <= upper. Start from the minimum weights and give the rest of
+    #the budget to the assets with the highest mu, each up to its maximum.
     x = np.array(lower, dtype=float)
     budget = 1.0 - x.sum()
     for i in np.argsort(-np.asarray(mu)):
@@ -202,9 +180,9 @@ def max_return_portfolio(mu: np.ndarray, lower: np.ndarray, upper: np.ndarray) -
 
 def frontier_bounds(mu: np.ndarray, sigma: np.ndarray, tickers: List[str],
                     max_doublings: int = 60, config: Dict = CONFIG) -> Tuple[float, float, float]:
-    """Volatility range of the constrained efficient frontier.
+    #Volatility range of the constrained efficient frontier.
 
-    Returns (sigma_minus, sigma_plus, gamma_hi): sigma_minus = sigma(x*(0)), the constrained
+    """Returns (sigma_minus, sigma_plus, gamma_hi): sigma_minus = sigma(x*(0)), the constrained
     minimum-variance portfolio; sigma_plus is the end of the frontier (gamma -> infinity),
     found by doubling gamma until sigma(x*(gamma)) stops increasing at the volatility of the
     maximum-return portfolio. (With low-return assets sigma hardly moves at small gamma: "stops
@@ -246,14 +224,13 @@ def bisect_root(f, lo: float, hi: float, args: tuple, tol: float = _FSOLVE_TOL,
 def solve_sigma(mu: np.ndarray, sigma: np.ndarray, sigma_target: float, tickers: List[str],
                 bounds: Optional[Tuple[float, float, float]] = None,
                 config: Dict = CONFIG) -> Tuple[float, str]:
-    """sigma-problem: gamma such that sigma(x*(gamma)) = sigma_target, with fsolve (Lab Markowitz
-    LN1 and Lab Stability LN3).
+    """sigma-problem: gamma such that sigma(x*(gamma)) = sigma_target, with fsolve.
 
     Returns (gamma, status) with status "ok", "below_min" (target below the constrained
     minimum variance: gamma = 0) or "capped" (target above the frontier end: gamma = gamma_hi);
     outside the frontier fsolve would fail silently.
 
-    As in the labs fsolve starts from a high gamma. Because of the bounds the volatility is flat
+    fsolve starts from a high gamma. Because of the bounds the volatility is flat
     at the end of the frontier, where fsolve cannot move: the start is halved until it is less
     than twice the solution, and again if fsolve does not hit the target. If no start works
     (flat stretches inside the frontier), the root is found by bisection on [0, gamma_hi]:
@@ -293,9 +270,7 @@ def gamma_grid(mu: np.ndarray, sigma: np.ndarray, tickers: List[str],
 def resample_draws(mu_m: np.ndarray, sigma_m: np.ndarray, T: int, gammas: np.ndarray,
                    tickers: List[str], n_resamples: int = CONFIG["n_resamples"],
                    seed: int = CONFIG["seed"], config: Dict = CONFIG) -> np.ndarray:
-    """Resampling, LN 3 slide 12, steps 1-3 (Michaud 2007), as in Lab Stability LN3.
-
-    Step 1: draw T returns (T = number of historical observations) from a joint normal i.i.d.
+    """Step 1: draw T returns (T = number of historical observations) from a joint normal i.i.d.
     process with the empirical monthly means, variances and covariances; compute the sampled
     mean vector mu_k and covariance matrix Sigma_k (annualised like the point estimates).
     Step 2: constrained MV frontier of (mu_k, Sigma_k), on the same gamma grid for every draw.
@@ -314,7 +289,7 @@ def resample_draws(mu_m: np.ndarray, sigma_m: np.ndarray, T: int, gammas: np.nda
 def resample_weights(mu_m: np.ndarray, sigma_m: np.ndarray, T: int, gammas: np.ndarray,
                      tickers: List[str], n_resamples: int = CONFIG["n_resamples"],
                      seed: int = CONFIG["seed"], config: Dict = CONFIG) -> np.ndarray:
-    """Resampling, LN 3 slide 12, step 4 (Lab Stability LN3): for each gamma, average the weights
+    """Resampling: for each gamma, average the weights
     across draws (n_grid x n). The average of feasible portfolios is feasible because all
     constraints are linear. Risk and return of these portfolios use the original mu and Sigma."""
     return resample_draws(mu_m, sigma_m, T, gammas, tickers, n_resamples, seed, config).mean(axis=0)
@@ -329,7 +304,7 @@ def interp_weights(gamma, gammas: np.ndarray, weights: np.ndarray) -> np.ndarray
 
 def target_vol_resampled(x, target: float, gammas: np.ndarray, weights: np.ndarray,
                          sigma: np.ndarray) -> float:
-    """Volatility, under the original Sigma, of the resampled weights at gamma = x minus the target."""
+    #Volatility, under the original Sigma, of the resampled weights at gamma = x minus the target.
     w = interp_weights(np.asarray(x).item(), gammas, weights)
     return np.sqrt(w @ sigma @ w) - target
 
