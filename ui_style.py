@@ -156,10 +156,6 @@ overflow: clip;
 box-shadow: none;
 }
 __S__ .st-key-fp_hero::after { top: 0; height: auto; }
-__S__ .st-key-fp_head { padding-top: 3.6rem; padding-bottom: 1.4rem; }
-@media (max-width: 720px) {
-__S__ .st-key-fp_head { padding-top: 3.2rem; padding-bottom: 1.2rem; }
-}
 __S__ [data-testid="stElementContainer"]:has(.fp-cue) {
 display: block;
 height: __STRIP__svh;
@@ -235,6 +231,7 @@ color: rgba(255, 255, 255, 0.85);
 @keyframes fpBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
 @keyframes fpHeroOut { from { opacity: 1; } to { opacity: 0; } }
 @keyframes fpHeroIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fpHeadIn { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
 @keyframes fpHeadlineOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate3d(0, -6vh, 0); } }
 @keyframes fpSlant { from { clip-path: __CLIP0__; } to { clip-path: __CLIP1__; } }
 @keyframes fpStripe { from { clip-path: __STRIPE0__; } to { clip-path: __STRIPE1__; } }
@@ -246,7 +243,7 @@ color: rgba(255, 255, 255, 0.85);
     + _hero_layout(_CSS_SCOPE)
     + f"{_CSS_SCOPE} {{ timeline-scope: --fp-collapse; }}\n"
     + f"{_CSS_SCOPE} .st-key-fp_head {{ view-timeline: --fp-collapse block; }}\n"
-    + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_head", "fpHeroIn", 0.35, 0.95)
+    + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_head", "fpHeadIn", 0.35, 0.95)
     + _hero_timeline(f"{_CSS_SCOPE} .fp-headline", "fpHeadlineOut", 0, 0.55)
     + _hero_timeline(f"{_CSS_SCOPE} .fp-cue", "fpHeroOut", 0, 0.08, "linear")
     + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_hero", "fpSlant", 0, 1)
@@ -325,7 +322,8 @@ left: calc(50% + var(--fp-shift, 0px));
 right: 50%;
 margin-left: -50vw;
 margin-right: -50vw;
-padding: 3.6rem max(2.5rem, calc((100vw - 1080px) / 2 + 2.5rem)) 1.4rem;
+--fp-side: max(2.5rem, calc((100vw - 1080px) / 2 + 2.5rem));   /* side padding of the header band */
+padding: 0 var(--fp-side);
 gap: 0 !important;
 margin-top: -1rem;
 margin-bottom: 1.6rem;
@@ -349,7 +347,7 @@ animation: fpLineIn 700ms var(--ease) both;
 /* the rotating-text iframe sizes itself to its tallest slide: let its wrapper follow */
 .st-key-fp_hero [data-testid="stElementContainer"]:has(iframe) {{ height: auto !important; flex: 0 0 auto !important; }}
 @media (max-width: 720px) {{
-.st-key-fp_hero {{ padding: 3.2rem 1rem 1.2rem 1rem; }}
+.st-key-fp_hero {{ --fp-side: 1rem; padding: 0 1rem; }}
 }}
 .fp-hero-title-row {{
 display: flex;
@@ -386,8 +384,63 @@ letter-spacing: -0.02em;
 overflow-wrap: anywhere;
 line-height: 1.02;
 }}
-/* header content (title row + rotating facts): one block, no gap, so the hero can align it */
-.st-key-fp_head {{ gap: 0 !important; }}
+/* header content (title row + rotating facts + FAQ / Disclaimer): one block holding the vertical padding
+   of the band, so the hero can align it and the buttons centre on it. The side padding keeps the
+   centred title and facts clear of the buttons on the right (mirrored on the left to stay centred). */
+.st-key-fp_head {{
+gap: 0 !important;
+position: relative;
+padding: 3.6rem max(0px, calc(14.5rem - var(--fp-side))) 1.4rem;
+}}
+.st-key-fp_actions {{
+position: absolute !important;
+top: 50%;
+right: calc(1.5rem - var(--fp-side));
+transform: translateY(-50%);
+width: auto !important;
+z-index: 2;
+gap: 0.5rem !important;
+flex-wrap: nowrap !important;
+}}
+.st-key-fp_actions button[data-testid^="stBaseButton"] {{
+background: transparent !important;
+border: 1.5px solid {HERO_TEXT} !important;
+border-radius: {BUTTON_RADIUS} !important;
+min-height: 2.3rem;
+padding: 0 1.1rem !important;
+white-space: nowrap;
+box-shadow: none;
+}}
+.st-key-fp_actions button[data-testid^="stBaseButton"] p {{
+color: {HERO_TEXT} !important;
+font-family: {FONT_STACK} !important;
+font-size: 0.92rem !important;
+font-weight: 500 !important;
+white-space: nowrap !important;
+}}
+.st-key-fp_actions button[data-testid^="stBaseButton"]:hover {{ background: {HERO_TEXT} !important; }}
+.st-key-fp_actions button[data-testid^="stBaseButton"]:hover p {{ color: {ACCENT_BURGUNDY} !important; }}
+@media (max-width: 720px) {{
+.st-key-fp_head {{ padding: 3.2rem 0 1.2rem; }}
+/* narrow screens: the buttons move under the facts, centred and smaller */
+.st-key-fp_actions {{
+position: static !important;
+transform: none;
+justify-content: center !important;
+margin-top: 0.6rem;
+}}
+.st-key-fp_actions button[data-testid^="stBaseButton"] {{ min-height: 2rem; padding: 0 0.9rem !important; }}
+.st-key-fp_actions button[data-testid^="stBaseButton"] p {{ font-size: 0.82rem !important; }}
+}}
+/* results: educational note with a text button that opens the disclaimer */
+.st-key-fp_note {{ gap: 0.5rem !important; align-items: baseline !important; justify-content: flex-start !important; }}
+.st-key-fp_note > div {{ flex: 0 0 auto !important; width: auto !important; }}
+.st-key-fp_note [data-testid="stCaptionContainer"] p {{ margin: 0 !important; line-height: 1.5 !important; }}
+.st-key-fp_note button[data-testid="stBaseButton-tertiary"] {{ min-height: 0 !important; padding: 0 !important; }}
+.st-key-fp_note button[data-testid="stBaseButton-tertiary"] p {{
+font-size: 0.9rem !important; line-height: 1.5 !important; margin: 0 !important; color: {ACCENT_BURGUNDY} !important; text-decoration: underline;
+text-underline-offset: 2px;
+}}
 .st-key-fp_quiz {{
 width: 100%;
 max-width: 820px;
@@ -422,7 +475,7 @@ color: var(--muted);
 margin-bottom: 0.45rem;
 }}
 /* Main content appears softly, without changing the DOM/content */
-[data-testid="stMainBlockContainer"] > div > div > div:not(.st-key-fp_hero):not(.st-key-fp_faq) {{
+[data-testid="stMainBlockContainer"] > div > div > div:not(.st-key-fp_hero) {{
 animation: fpFadeUp 480ms 80ms var(--ease) both;
 }}
 /* Cards / bordered Streamlit containers: pale grey, flat, institutional */
@@ -702,62 +755,6 @@ box-shadow: 0 6px 16px rgba(17,17,17,0.04);
 [data-testid="stExpander"] summary p {{ font-size: 1rem; font-weight: 500; color: var(--ink); }}
 /* Alerts */
 [data-testid="stAlert"], [data-testid="stAlertContainer"] {{ border-radius: {CARD_RADIUS} !important; }}
-/* FAQ: round burgundy button fixed on the right edge, on the results screen only (st.button key="fp_faq").
-   Fixed elements must have no transformed ancestor: the button's own container is excluded from the
-   fade-in animation above, and it is placed with top/right only (no transform). */
-.st-key-fp_faq {{
-position: fixed !important;
-right: 1rem;
-top: calc(50% - 1.9rem);
-z-index: 999990;
-width: auto !important;
-animation: none !important;
-}}
-.st-key-fp_faq button {{
-width: 3.8rem !important;
-height: 3.8rem !important;
-min-height: 0 !important;
-padding: 0 !important;
-border-radius: 50% !important;
-background: {ACCENT_BURGUNDY} !important;
-border: 2px solid {HERO_TEXT} !important;
-box-shadow: 0 6px 16px rgba(17, 17, 17, 0.18);
-display: flex; flex-direction: column; align-items: center; justify-content: center;
-}}
-.st-key-fp_faq button::before {{
-content: "?";
-font-family: {FONT_SERIF};
-font-size: 1.7rem;
-font-weight: 700;
-line-height: 1;
-color: {HERO_TEXT};
-}}
-.st-key-fp_faq button p, .st-key-fp_faq button div, .st-key-fp_faq button span {{
-color: {HERO_TEXT} !important;
-font-size: 0.62rem !important;
-font-weight: 600 !important;
-letter-spacing: 0.08em;
-line-height: 1.1 !important;
-white-space: nowrap !important;
-margin: 0 !important;
-}}
-.st-key-fp_faq button:hover {{
-background: {ACCENT_BURGUNDY} !important;
-border-color: {HERO_TEXT} !important;
-box-shadow: 0 10px 24px rgba(17, 17, 17, 0.24);
-}}
-/* room for the button where it is shown: below this width the content would reach the right edge. The
-   extra padding is kept in --fp-shift so the full-bleed burgundy header stays centred on the viewport. */
-@media (max-width: 1260px) {{
-.stApp:has(.st-key-fp_faq) [data-testid="stMainBlockContainer"] {{ padding-right: 5.2rem; --fp-shift: 1.35rem; }}
-}}
-@media (max-width: 720px) {{
-.st-key-fp_faq {{ right: 0.5rem; top: calc(50% - 1.5rem); }}
-.st-key-fp_faq button {{ width: 3rem !important; height: 3rem !important; }}
-.st-key-fp_faq button::before {{ font-size: 1.15rem; }}
-.st-key-fp_faq button p {{ font-size: 0.55rem !important; }}
-.stApp:has(.st-key-fp_faq) [data-testid="stMainBlockContainer"] {{ padding-right: 4rem; --fp-shift: 1.5rem; }}
-}}
 /* FAQ panel (st.dialog): app fonts, rounded */
 div[role="dialog"] {{ border-radius: {CARD_RADIUS} !important; }}
 /* the dialog title is its first child (Streamlit renders it as a plain div, not a heading) */
@@ -1072,8 +1069,76 @@ FAQ: List[Tuple[str, str]] = [
      "US equities and gold, so they are probably optimistic."),
 ]
 
+# Disclaimer dialog: bold intro, then (title, text) sections. Edit the texts here, in one place.
+DISCLAIMER_INTRO = ("Last updated: November 28, 2026. FIRE Planner is an educational tool. The information and "
+                    "results it provides are for educational and informational purposes only. They are not "
+                    "financial, investment, tax or legal advice.")
+DISCLAIMER: List[Tuple[str, str]] = [
+    ("Not financial advice",
+     "FIRE Planner helps you understand financial concepts and explore a plan for financial independence. "
+     "However: we are not financial advisors or investment advisors; we do not give personalised advice or "
+     "recommendations; the results are based on standard methods and on the inputs you provide, and we do "
+     "not know your complete financial situation, goals or tolerance for risk; using the app does not "
+     "create any advisory or fiduciary relationship. Before making financial decisions, consult a "
+     "qualified, licensed professional who can review your whole situation."),
+    ("How the results are produced",
+     "The app uses historical monthly returns of nine ETFs (from December 2004), converted into real Swiss "
+     "francs, to estimate expected returns and risk. It builds a diversified portfolio and then simulates "
+     "10,000 possible future paths of your wealth. Because of this: all results are estimates based on a "
+     "simplified model; expected returns are based on historical data and are not forecasts; past "
+     "performance does not guarantee future results; the probability of reaching FIRE and the probability "
+     "that your money lasts are outputs of a simulation, not guarantees."),
+    ("Main assumptions and limitations",
+     "The model assumes constant savings and spending in today's Swiss francs, a fixed safe withdrawal rate "
+     "and a fixed expected inflation chosen by you or by default, and independent yearly returns. It does "
+     "not include taxes, pension schemes (such as AHV or LPP), transaction costs, changes in income, job "
+     "loss, health or family events. Currency hedging is approximated and only covers the US dollar against "
+     "the Swiss franc: some assets still carry the risk of other local currencies. Real markets can behave "
+     "very differently from the simulated ones, including larger losses and longer downturns."),
+    ("Investment risks",
+     "All investments carry risk, including the possible loss of the capital invested. Before investing, "
+     "consider your objectives, your time horizon, your need for liquidity, the fees and costs of the "
+     "products and the importance of diversification. Market prices can fall significantly and there is no "
+     "guarantee that they will recover."),
+    ("Taxes and pensions",
+     "The app is not a tax advisor and does not account for your personal tax situation or your pension "
+     "arrangements. Tax rules are complex and change over time. Consult a qualified tax professional before "
+     "making decisions that may have tax consequences."),
+    ("Data sources",
+     "Market, exchange-rate, interest-rate and inflation data come from third-party public sources (Yahoo "
+     "Finance, the Swiss National Bank and FRED) and may contain errors, gaps or delays. We do not guarantee "
+     "their accuracy or completeness."),
+    ("No guarantee of results",
+     "We make no representation or warranty about the accuracy or completeness of the information in the "
+     "app, about your ability to reach a specific financial result, about the performance of any investment "
+     "or strategy, or about the suitability of any strategy for you. Your actual results depend on many "
+     "factors, including your income, expenses, investment choices, market conditions and discipline."),
+    ("Personal responsibility",
+     "By using the app you acknowledge that you are responsible for your own financial decisions, that you "
+     "will not rely only on this tool for your planning, that you will seek professional advice before "
+     "major decisions and that you understand the risks of investing."),
+    ("Changes to the app",
+     "The app, its assumptions and its content may be updated, modified or discontinued at any time without "
+     "notice."),
+    ("Limitation of liability",
+     "To the fullest extent permitted by law, the authors of this app are not liable for any loss, damage or "
+     "consequence arising from the use of the app, from reliance on its results, from decisions taken on "
+     "the basis of its content, from errors or omissions, from investment losses or missed opportunities, "
+     "or from tax liabilities."),
+    ("Geographic scope",
+     "The app is designed for investors whose reference currency is the Swiss franc and uses Swiss "
+     "inflation data. If you are in a different situation, the results may not be applicable to you."),
+    ("Contact",
+     "For questions about this disclaimer or the app: Luigi Dimonte (luigi.dimonte@unil.ch), Matteo "
+     "Fantozzi (matteo.fantozzi@unil.ch), Alessandra Failla (alessandra.failla@unil.ch), Omar Jebril "
+     "Oueslati (omarjebril.oueslati@unil.ch)."),
+    ("Acknowledgment",
+     "By using FIRE Planner you confirm that you have read and understood this disclaimer and accept it."),
+]
+RESULTS_NOTE = "Educational project, not financial advice. Results are estimates, not guarantees."
 
-def header(title: str, lead: str, hero: bool = False) -> None:
+
+def header(title: str, lead: str, hero: bool = False, actions: Optional[Callable[[], None]] = None) -> None:
     """Burgundy header: title, then the rotating intro paragraph / FIRE facts. With hero=True (first
     landing screen) the header starts as the full-screen opening hero and collapses into itself."""
     swiss_flag_svg = (
@@ -1096,5 +1161,9 @@ def header(title: str, lead: str, hero: bool = False) -> None:
                 unsafe_allow_html=True,
             )
             components.html(rotator_html(lead), height=160)
+            if actions is not None:                   # FAQ / Disclaimer, right of the facts (under them on mobile)
+                with st.container(key="fp_actions", horizontal=True, horizontal_alignment="right",
+                                  vertical_alignment="center"):
+                    actions()
     if hero:
         st.markdown(hero_cue_html(), unsafe_allow_html=True)

@@ -62,18 +62,24 @@ def button(at, text):
     return next(b for b in at.button if b.label == text)
 
 
+LANDING_HEADINGS = ["What is this app?", "The investment universe", "Why these investments", "You stay in control"]
+
+
 def test_landing_is_the_investment_universe_without_computation(app, monkeypatch):
     downloads = []
     monkeypatch.setattr(data, "download_prices", lambda *a, **k: downloads.append(a) or fake_prices(*a, **k))
     calls = count_resampling(monkeypatch)
     app.run()
     assert app.session_state["step"] == UNIVERSE and not app.exception
-    assert [h.value for h in app.subheader] == ["Investment universe"]
-    table = next(t.value for t in app.table if "Currency" in t.value.columns)
-    assert list(table.index) == list(data.ASSETS) and len(table) == 9
-    assert table.loc["EFA", "Name"] == "Developed markets ex-US equities" and table.loc["EFA", "Currency"] == "USD"
-    assert table.loc["SMICHA.SW", "Currency"] == "CHF"
-    assert any("Why these investments" in m.value for m in app.markdown)
+    assert [h.value for h in app.subheader] == LANDING_HEADINGS
+    assert not app.table                                                       # text instead of the ETF table
+    text = " ".join(m.value for m in app.markdown)
+    assert ("Your plan invests in 9 exchange-traded funds (ETFs), one for each asset class: US equities (SPY), "
+            "Swiss equities (SMICHA.SW), developed-market equities outside the US (EFA), emerging-market "
+            "equities (EEM), US real estate (VNQ), US Treasury bonds with 7-10 year maturities (IEF), US "
+            "investment-grade corporate bonds (LQD), US inflation-linked bonds (TIP) and gold (GLD).") in text
+    assert "It is capped at 15% because" in text and "no asset class can exceed 30%" in text
+    assert "until age 95" in text
     assert not app.get("progress") and downloads == [] and calls == []       # no step count, no computation
     start = button(app, "Let's start")
     assert start.proto.type == "primary"
@@ -100,7 +106,7 @@ def test_preset_reaches_summary_and_start_over_returns_to_the_universe(app):
     app.run()
     button(app, "Start over").click().run()
     assert app.session_state["step"] == UNIVERSE and not app.exception
-    assert [h.value for h in app.subheader] == ["Investment universe"]
+    assert [h.value for h in app.subheader] == LANDING_HEADINGS
 
 
 # ----------------------------------------------------------------------------- FAQ and opening splash
@@ -119,23 +125,48 @@ def snapshot(at) -> dict:
     return {k: at.session_state[k] for k in at.session_state.filtered_state if not str(k).startswith("_")}
 
 
-@pytest.mark.parametrize("step", [UNIVERSE, WELCOME, WEALTH, PREFS, ASSUMPTIONS, SUMMARY])
-def test_no_faq_before_the_results(app, step):
+ALL_STEPS = [UNIVERSE, WELCOME, WEALTH, PREFS, ASSUMPTIONS, SUMMARY, RESULTS]
+
+
+def header_buttons(at) -> list:
+    return [b.label for b in at.button if b.label in ("FAQ", "Disclaimer")]
+
+
+@pytest.mark.parametrize("step", ALL_STEPS)
+def test_faq_and_disclaimer_in_the_header_on_every_screen(app, step):
     app.session_state["step"] = step
+    app.session_state["hero_seen"] = True
     app.run()
-    assert not app.exception and "FAQ" not in [b.label for b in app.button]
+    assert not app.exception and header_buttons(app) == ["FAQ", "Disclaimer"]
+    assert "fp_faq" not in [b.key for b in app.button]                         # no floating FAQ button
+    assert ".st-key-fp_faq " not in ui.CSS and ".st-key-fp_faq{" not in ui.CSS
 
 
-def test_faq_on_the_results_without_changing_the_state(app, monkeypatch):
-    app.session_state["step"] = RESULTS
+@pytest.mark.parametrize("label,titles", [("FAQ", [q for q, _ in ui.FAQ]),
+                                          ("Disclaimer", [t for t, _ in ui.DISCLAIMER])])
+@pytest.mark.parametrize("step", [ASSUMPTIONS, RESULTS])
+def test_dialogs_open_without_changing_the_state(app, monkeypatch, step, label, titles):
+    app.session_state["step"] = step
     app.run()
     calls = count_resampling(monkeypatch)
     before = snapshot(app)
-    button(app, "FAQ").click().run()
+    button(app, label).click().run()
     assert not app.exception and not app.error
-    assert [e.label for e in app.expander][-len(ui.FAQ):] == [q for q, _ in ui.FAQ]
-    assert app.session_state["step"] == RESULTS and snapshot(app) == before
+    assert [e.label for e in app.expander][-len(titles):] == titles
+    if label == "Disclaimer":
+        assert any(m.value == f"**{ui.DISCLAIMER_INTRO}**" for m in app.markdown)
+        assert [e.proto.expanded for e in app.expander][-len(titles):] == [True] + [False] * (len(titles) - 1)
+    assert app.session_state["step"] == step and snapshot(app) == before
     assert calls == []                                  # no resampling (cache key unchanged)
+
+
+def test_results_show_the_educational_note_and_open_the_disclaimer(app):
+    app.session_state["step"] = RESULTS
+    app.run()
+    assert any(c.value == ui.RESULTS_NOTE for c in app.caption)
+    button(app, "Read the disclaimer").click().run()
+    assert not app.exception and app.session_state["step"] == RESULTS
+    assert [e.label for e in app.expander][-len(ui.DISCLAIMER):] == [t for t, _ in ui.DISCLAIMER]
 
 
 def test_hero_once_per_session_on_the_first_landing_only(app):

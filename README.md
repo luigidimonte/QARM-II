@@ -2,7 +2,7 @@
 
 A Streamlit web app for a **FIRE (Financial Independence, Retire Early)** client. For a client profile, it shows the probability of reaching the FIRE capital by a target age. The money is invested in a constrained mean-variance portfolio whose risk tolerance γ adapts every year.
 
-The app opens on an **Investment universe** screen: the 9 ETFs (ticker, name, asset class, currency) and why they were chosen. It downloads nothing and computes nothing; *Let's start* opens the questionnaire (Welcome with name and example clients, age, income and expenses, the sum the client is willing to invest now, investment preferences, assumptions, summary; the progress bar counts these 7 steps, not the intro screen; *Back* from Welcome and *Start over* return to the intro screen). The client then gets three tabs:
+The app opens on an **Investment universe** screen: what the app does, the 9 ETFs it invests in (one sentence generated from `data.ASSETS`), why they were chosen and the default rules the client can change. It downloads nothing and computes nothing; *Let's start* opens the questionnaire (Welcome with name and example clients, age, income and expenses, the sum the client is willing to invest now, investment preferences, assumptions, summary; the progress bar counts these 7 steps, not the intro screen; *Back* from Welcome and *Start over* return to the intro screen). The client then gets three tabs:
 
 - **Client profile**: the answers used, the FIRE capital, and a fan chart of simulated wealth with sample paths.
 - **Portfolio**: today's allocation, how the portfolio changes over time (animated glide path) and the trades after the first year.
@@ -10,7 +10,7 @@ The app opens on an **Investment universe** screen: the 9 ETFs (ticker, name, as
 
 **Opening hero**: once per session, the first landing screen opens with a burgundy hero over 90% of the screen ("Financial Independence. Retire Early." and a subtitle at the top left, slanted bottom edge with a light-blue stripe) and a white strip with a scroll cue, so the landing content starts below the first screen that collapses on scroll into the classic burgundy header, which it then is exactly; pure CSS scroll-driven animation (`ui_style.HERO_CSS`, `hero_html`), with a small JS fallback (`hero_js`) and the classic header with reduced motion. It does not come back after *Let's start*, *Back*, *Change my answers* or *Start over*; a browser refresh starts a new session.
 
-**FAQ**: on the results screen only, a round *? FAQ* button fixed on the right edge opens a panel of frequently asked questions (texts in `ui_style.FAQ`); opening or closing it changes no answer and recomputes nothing.
+**FAQ and Disclaimer**: two pill buttons on the right of the burgundy header, on every screen after the opening hero, open the FAQ (`ui_style.FAQ`) and the disclaimer (`ui_style.DISCLAIMER_INTRO`, `ui_style.DISCLAIMER`); the results also show a short note with a *Read the disclaimer* link. Opening or closing them changes no answer and recomputes nothing.
 
 ## Assumptions and methodology
 

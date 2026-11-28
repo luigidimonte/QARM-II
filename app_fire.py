@@ -203,10 +203,21 @@ def faq_dialog() -> None:
             st.markdown(answer)
 
 
-def faq_button() -> None:
-    """Round FAQ button fixed on the right edge (styled in ui_style.py), on the results screen only."""
-    if st.button("FAQ", key="fp_faq"):
+@st.dialog("Disclaimer", width="large")
+def disclaimer_dialog() -> None:
+    """Disclaimer panel: bold intro, one expander per section (the first open). Changes no answer."""
+    st.markdown(f"**{ui.DISCLAIMER_INTRO}**")
+    for i, (title, text) in enumerate(ui.DISCLAIMER):
+        with st.expander(title, expanded=i == 0):
+            st.markdown(text)
+
+
+def header_actions() -> None:
+    """FAQ and Disclaimer buttons of the burgundy header (styled in ui_style.py), on every screen."""
+    if st.button("FAQ", key="fp_faq_btn"):
         faq_dialog()
+    if st.button("Disclaimer", key="fp_disclaimer_btn"):
+        disclaimer_dialog()
 
 
 def apply_preset(name: str) -> None:
@@ -369,33 +380,56 @@ def show_risk_free(h: int) -> None:
                    f"{pct(mk.nominal_rate(h, rf.yields), 2)} nominal, {pct(rf.inflation, 2)} inflation.")
 
 
-def universe_table() -> pd.DataFrame:
-    """The ETFs of the universe as listed in data.ASSETS."""
-    return pd.DataFrame({"ETF": TICKERS, "Name": [data.ASSETS[t]["name"] for t in TICKERS],
-                         "Asset class": [data.ASSETS[t]["asset_class"] for t in TICKERS],
-                         "Currency": [data.ASSETS[t]["ccy"] for t in TICKERS]})
+# plain-language description of each ETF on the landing screen; an ETF missing here uses its name in data.ASSETS
+PLAIN_NAMES: Dict[str, str] = {
+    "SPY": "US equities", "SMICHA.SW": "Swiss equities",
+    "EFA": "developed-market equities outside the US", "EEM": "emerging-market equities",
+    "VNQ": "US real estate", "IEF": "US Treasury bonds with 7-10 year maturities",
+    "LQD": "US investment-grade corporate bonds", "TIP": "US inflation-linked bonds", "GLD": "gold",
+}
 
 
+def universe_sentence(tickers: List[str] = TICKERS) -> str:
+    """'Your plan invests in N ETFs ...: A (T1), B (T2) ... and Z (Tn).', from the universe in data.py."""
+    items = [f"{PLAIN_NAMES.get(t, data.ASSETS[t]['name'])} ({t})" for t in tickers]
+    listed = items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+    return (f"Your plan invests in {len(tickers)} exchange-traded funds (ETFs), one for each asset class: "
+            f"{listed}.")
+
+
+ABOUT_APP = ("FIRE Planner is a planning tool for people who want to reach financial independence and retire "
+             "early (FIRE: Financial Independence, Retire Early). You tell us about your income, expenses, "
+             "savings and the age at which you would like to stop working. The app builds an investment "
+             "portfolio for you, simulates thousands of possible futures for the markets, and shows the "
+             f"probability of reaching your goal and whether your money would last until age {fire.HORIZON_AGE}.")
 WHY_UNIVERSE: List[str] = [
     "One liquid, low-cost ETF per asset class, with total returns (dividends reinvested).",
     "Equities from the US, Switzerland, developed markets outside the US and emerging markets, for "
     "geographic diversification.",
     "Real estate (VNQ) as a real-asset component.",
     "Government, corporate and inflation-linked bonds (IEF, LQD, TIP) to reduce risk.",
-    f"Gold (GLD) because it moves differently from equities, capped at {opt.CONFIG['max_gold']:.0%} since "
-    f"its historical return in the sample is exceptionally high for an asset without cash flows.",
+    f"Gold (GLD) because it moves differently from equities. It is capped at {opt.CONFIG['max_gold']:.0%} "
+    f"because its historical return in the sample is exceptionally high for an asset that pays no cash flows.",
     "Everything is converted into real Swiss francs, with optional currency hedging.",
 ]
+IN_CONTROL = (f"By default, no asset class can exceed {opt.CONFIG['max_weight']:.0%} of the portfolio (gold "
+              f"{opt.CONFIG['max_gold']:.0%}), and the portfolio is fully invested with no short selling. If you "
+              "prefer, you can set your own minimum and maximum for each asset class in the questionnaire: with "
+              "a maximum of 0% an asset class is excluded. Within your limits, the app chooses the mix and "
+              "gradually lowers the risk as you get closer to your goal.")
 
 
 def universe_screen() -> None:
-    """Intro screen before the questionnaire: the ETFs the plan invests in and why."""
+    """Intro screen before the questionnaire: what the app does, the ETFs it invests in and why."""
     with st.container(border=True):
-        st.subheader("Investment universe", anchor=False)
-        st.write(f"Your plan invests in {len(TICKERS)} exchange-traded funds (ETFs), one per asset class.")
-        ui.show_table(universe_table(), wrap=("Name",))
-        st.markdown("**Why these investments**")
+        st.subheader("What is this app?", anchor=False)
+        st.write(ABOUT_APP)
+        st.subheader("The investment universe", anchor=False)
+        st.write(universe_sentence())
+        st.subheader("Why these investments", anchor=False)
         st.markdown("\n".join(f"- {reason}" for reason in WHY_UNIVERSE))
+        st.subheader("You stay in control", anchor=False)
+        st.write(IN_CONTROL)
     _, _, start = st.columns([1, 2.5, 1])
     start.button("Let's start", type="primary", on_click=start_questionnaire, width="stretch",
                  key="fp_start")
@@ -773,6 +807,10 @@ def tab_probability(profile: fire.ClientProfile, sim: fire.WealthSimulation, gri
                    f"after {int(path['age'].iloc[-1])}")
     c5.metric(f"Chance your money lasts until {fire.HORIZON_AGE}", pct(summary["p_last"]))
     st.caption(mc_caption(summary, sim))
+    with st.container(key="fp_note", horizontal=True, vertical_alignment="center"):
+        st.caption(ui.RESULTS_NOTE)
+        if st.button("Read the disclaimer", type="tertiary", key="fp_disclaimer_results"):
+            disclaimer_dialog()
     st.divider()
     st.subheader(f"Possible wealth at {profile.target_age}", anchor=False)
     K = fire.fire_target(profile.expenses, profile.swr)
@@ -897,6 +935,7 @@ def main() -> None:
         "progressively lowering risk as you approach your goal. "
         "Enter your details below to uncover your ideal allocation and projected path to FIRE.",
         hero=hero,
+        actions=header_actions,
     )
 
     if st.session_state["step"] == UNIVERSE_STEP:     # intro screen: no data download, no computation
@@ -949,7 +988,6 @@ def main() -> None:
         head.subheader(f"{name}, here is your plan", anchor=False)
     top1.button("Change my answers", on_click=go_to, args=(SUMMARY,), width="stretch", key="fp_change")
     top2.button("Start over", on_click=go_to, args=(UNIVERSE_STEP,), width="stretch", key="fp_restart")
-    faq_button()
 
     profile = profile_from_state()
     errors, warns = fire.validate_profile(profile)

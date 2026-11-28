@@ -100,3 +100,17 @@ def test_splash_texts_and_header_title_use_the_system_font_stack():
     for rule in (".fp-headline {", ".st-key-fp_hero .fp-hero-title {"):
         block = ui.CSS[ui.CSS.index(rule):]
         assert f"font-family: {ui.SPLASH_FONT}" in block[:block.index("}")]
+
+
+def test_faq_and_disclaimer_contents():
+    assert len(ui.FAQ) == 9 and len(ui.DISCLAIMER) == 13
+    assert ui.DISCLAIMER_INTRO.startswith("Last updated: November 28, 2026.")
+    for title, text in ui.DISCLAIMER:
+        assert title.strip() and text.strip()
+    assert [t for t, _ in ui.DISCLAIMER][0] == "Not financial advice" and ui.DISCLAIMER[-1][0] == "Acknowledgment"
+    words = (ui.DISCLAIMER_INTRO + " ".join(t + " " + x for t, x in ui.DISCLAIMER)).lower()
+    assert "optimistic" not in words and "course" not in words and "university" not in words
+
+
+def test_header_buttons_are_not_part_of_the_hero():
+    assert "FAQ" not in ui.hero_html() and "Disclaimer" not in ui.hero_html()
