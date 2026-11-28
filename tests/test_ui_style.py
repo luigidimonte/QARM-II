@@ -55,11 +55,19 @@ def test_faq_has_nine_complete_entries():
         assert question.strip().endswith("?") and answer.strip()
 
 
-def test_hero_html_has_wordmark_two_line_headline_and_cue():
+def test_hero_html_is_only_the_two_line_headline():
     markup = ui.hero_html()
-    assert '<div class="fp-curtain">' in markup and ">FIRE Planner</div>" in markup
-    assert "<span>Financial Independence.</span><span>Retire Early.</span>" in markup
-    assert "fp-chevron" in markup and "<button" not in markup and "<script" not in markup
+    assert markup == ('<div class="fp-curtain"><div class="fp-headline" role="heading" aria-level="1">'
+                      "<span>Financial Independence.</span><span>Retire Early.</span></div></div>")
+    assert "FIRE Planner" not in markup and "fp-wordmark" not in ui.CSS     # no wordmark any more
+
+
+def test_hero_panel_leaves_white_below_and_ranges_start_at_the_first_frame():
+    assert 78 <= ui.HERO_SVH <= 82 and f"min-height: {ui.HERO_SVH}svh;" in ui.HERO_CSS
+    assert ui._hero_at(0) == "contain calc(20svh + 0 * (100% - 20svh))"      # first frame
+    assert "contain calc(20svh + 1 * (100% - 20svh))" in ui.HERO_CSS         # the lock
+    stripe_end = ui._hero_stripe("0px", "4px")                                # the classic 4px hairline
+    assert stripe_end in ui.HERO_CSS and ui.HERO_ACCENT_LINE == ui.SLATE_BLUE
 
 
 def test_hero_collapse_is_pure_css_with_fallbacks():
@@ -83,6 +91,6 @@ def test_hero_js_is_only_a_fallback_and_cleans_up():
 
 def test_splash_texts_and_header_title_use_the_system_font_stack():
     assert ui.SPLASH_FONT.startswith("-apple-system, BlinkMacSystemFont")
-    for rule in (".fp-wordmark {", ".fp-headline {", ".st-key-fp_hero .fp-hero-title {"):
+    for rule in (".fp-headline {", ".st-key-fp_hero .fp-hero-title {"):
         block = ui.CSS[ui.CSS.index(rule):]
         assert f"font-family: {ui.SPLASH_FONT}" in block[:block.index("}")]

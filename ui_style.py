@@ -120,28 +120,41 @@ def show_table(df: pd.DataFrame, formats: Optional[Dict[str, Callable]] = None,
 # ----------------------------------------------------------------------------- CSS
 
 # ----------------------------------------------------------------------------- opening hero (CSS)
-# On the first landing screen the classic burgundy header (fp_hero) starts 100svh tall with its content
-# (fp_head: title row + rotating facts) at the bottom, under the opening hero (hero_html). Scrolling
-# brings fp_head up natively until it sits where the classic header sits: from there the page is the
-# classic first screen. fp_head is the subject of a view timeline (--fp-collapse); its "contain" range
-# runs exactly from the first frame (fp_head at the bottom of the screen) to the lock (fp_head at the
-# top), so no height needs to be measured. Everything else follows that timeline: the headline fades
-# out and rises, the slanted edge flattens, the header content fades in, the wordmark hands over to the
-# header title and Streamlit's fixed top bar reappears at the lock. Without scroll-driven animations
+# On the first landing screen the classic burgundy header (fp_hero) starts HERO_SVH svh tall with its
+# content (fp_head: title row + rotating facts) at the bottom, under the headline of hero_html; the
+# white page shows below its slanted edge. Scrolling brings fp_head up natively until it sits where the
+# classic header sits: from there the page is the classic first screen. fp_head is the subject of a view
+# timeline (--fp-collapse); its "contain" range ends exactly at the lock (fp_head at the top) and starts
+# (100 - HERO_SVH)svh before the first frame, so every range below is offset by that much: progress 0 is
+# the first frame, 1 the lock, and no height needs to be measured. The headline fades out and rises, the
+# slanted edge flattens, the light-blue stripe along it thins into the classic 4px hairline, the header
+# content fades in and Streamlit's fixed top bar reappears at the lock. Without scroll-driven animations
 # hero_js does the same from scroll events; with reduced motion, or if neither runs, the classic header
 # is shown and the hero is hidden.
+HERO_SVH = 80                 # height of the burgundy panel on the first frame (svh)
+HERO_SLANT = "7vh"            # rise of the slanted bottom edge, from left to right
+HERO_STRIPE = "8px"           # light-blue stripe along the slanted edge (thins to the 4px hairline)
+_HERO_OFFSET = f"{100 - HERO_SVH}svh"
+
+
+def _hero_at(p: float) -> str:
+    """Position in the view timeline at collapse progress p (0 = first frame, 1 = lock)."""
+    return f"contain calc({_HERO_OFFSET} + {p} * (100% - {_HERO_OFFSET}))"
+
+
 def _hero_layout(scope: str) -> str:
     return """
 __S__ [data-testid="stMain"] { overflow-x: hidden; }
 __S__ .st-key-fp_hero {
-min-height: 100vh;
-min-height: 100svh;
+min-height: __H__vh;
+min-height: __H__svh;
 justify-content: flex-end;
 padding-top: 0;
 padding-bottom: 0;
 overflow: clip;
 box-shadow: none;
 }
+__S__ .st-key-fp_hero::after { top: 0; height: auto; }
 __S__ .st-key-fp_head { padding-top: 3.6rem; padding-bottom: 1.4rem; }
 @media (max-width: 720px) {
 __S__ .st-key-fp_head { padding-top: 3.2rem; padding-bottom: 1.2rem; }
@@ -155,15 +168,25 @@ margin: 0;
 pointer-events: none;
 animation: none;
 }
-""".replace("__S__", scope)
+""".replace("__S__", scope).replace("__H__", str(HERO_SVH))
 
 
 _HERO_EASE = "cubic-bezier(0.22, 1, 0.36, 1)"
 
 
-def _hero_timeline(selector: str, keyframes: str, start: str, end: str, ease: str = _HERO_EASE) -> str:
+def _hero_timeline(selector: str, keyframes: str, start: float, end: float, ease: str = _HERO_EASE) -> str:
     return (f"{selector} {{ animation: {keyframes} linear both; animation-timing-function: {ease}; "
-            f"animation-timeline: --fp-collapse; animation-range: contain {start} contain {end}; }}\n")
+            f"animation-timeline: --fp-collapse; animation-range: {_hero_at(start)} {_hero_at(end)}; }}\n")
+
+
+def _hero_clip(slant: str) -> str:
+    return f"polygon(0 0, 100% 0, 100% calc(100% - {slant}), 0 100%)"
+
+
+def _hero_stripe(slant: str, width: str) -> str:
+    """The band of the given width just above the slanted edge (inside the burgundy panel)."""
+    return (f"polygon(0 calc(100% - {width}), 100% calc(100% - {slant} - {width}), "
+            f"100% calc(100% - {slant}), 0 100%)")
 
 
 _CSS_SCOPE = ".stApp:has(.fp-curtain)"
@@ -172,28 +195,15 @@ HERO_CSS = ("""
 /* ---------------------------------------------------------------- opening hero (see _hero_layout) */
 [data-testid="stElementContainer"]:has(.fp-curtain) { display: none; }
 .fp-curtain { position: absolute; inset: 0; }
-.fp-wordmark {
-position: sticky;
-top: 0;
-height: 60px;
-display: flex;
-align-items: center;
-padding: 0 clamp(1.25rem, 4vw, 3rem);
-font-family: __FONT__ !important;
-font-size: 1.2rem;
-font-weight: 600;
-letter-spacing: -0.01em;
-color: __WHITE__;
-}
 .fp-headline {
 position: absolute;
-left: 20%;
-right: 1.5rem;
-top: 24vh;
-top: 24svh;
+left: 5.5vw;
+right: 5.5vw;
+top: 11vh;
+top: 11svh;
 margin: 0;
 font-family: __FONT__ !important;
-font-size: clamp(2.5rem, 6vw, 5.5rem);
+font-size: clamp(2.5rem, 5.5vw, 5.5rem);   /* longest line about 58% of the width on desktop */
 font-weight: 700;
 line-height: 1.04;
 letter-spacing: -0.02em;
@@ -201,43 +211,23 @@ color: __WHITE__;
 overflow-wrap: break-word;
 }
 .fp-headline span { display: block; }
-.fp-cue {
-position: absolute;
-left: 0;
-right: 0;
-bottom: calc(4vh + 1.4rem);         /* above the slanted edge (8vh at the right, 4vh in the middle) */
-display: flex;
-justify-content: center;
-opacity: 0.7;
-}
-.fp-chevron { width: 1.6rem; height: 1.6rem; animation: fpBounce 2.4s ease-in-out infinite; }
-.fp-chevron svg { display: block; width: 100%; height: 100%; }
-@keyframes fpBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(7px); } }
 @keyframes fpHeroIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes fpHeroOut { from { opacity: 1; } to { opacity: 0; } }
-@keyframes fpCueOut { from { opacity: 0.7; } to { opacity: 0; } }
 @keyframes fpHeadlineOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate3d(0, -6vh, 0); } }
-@keyframes fpSlant {
-from { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8vh), 0 100%); }
-to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
-}
+@keyframes fpSlant { from { clip-path: __CLIP0__; } to { clip-path: __CLIP1__; } }
+@keyframes fpStripe { from { clip-path: __STRIPE0__; } to { clip-path: __STRIPE1__; } }
 @keyframes fpRevealUp { from { opacity: 0; transform: translate3d(0, 24px, 0); } to { opacity: 1; transform: none; } }
-@media (max-width: 720px) {
-.fp-headline { left: 1.5rem; }
-.fp-wordmark { padding: 0 1.5rem; }
-}
 @media (prefers-reduced-motion: no-preference) {
 @supports (animation-timeline: view()) {
-""" + _hero_layout(_CSS_SCOPE)
+""".replace("__CLIP0__", _hero_clip(HERO_SLANT)).replace("__CLIP1__", _hero_clip("0px"))
+    .replace("__STRIPE0__", _hero_stripe(HERO_SLANT, HERO_STRIPE)).replace("__STRIPE1__", _hero_stripe("0px", "4px"))
+    + _hero_layout(_CSS_SCOPE)
     + f"{_CSS_SCOPE} {{ timeline-scope: --fp-collapse; }}\n"
     + f"{_CSS_SCOPE} .st-key-fp_head {{ view-timeline: --fp-collapse block; }}\n"
-    + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_head", "fpHeroIn", "35%", "95%")
-    + _hero_timeline(f"{_CSS_SCOPE} .fp-headline", "fpHeadlineOut", "0%", "55%")
-    + _hero_timeline(f"{_CSS_SCOPE} .fp-cue", "fpCueOut", "0%", "6%", "linear")
-    + _hero_timeline(f"{_CSS_SCOPE} .fp-wordmark", "fpHeroOut", "78%", "97%", "linear")
-    + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_hero", "fpSlant", "0%", "100%")
-    + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_hero::after", "fpHeroIn", "85%", "97%", "linear")
-    + _hero_timeline(f'{_CSS_SCOPE} header[data-testid="stHeader"]', "fpHeroIn", "96%", "98%", "linear")
+    + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_head", "fpHeroIn", 0.35, 0.95)
+    + _hero_timeline(f"{_CSS_SCOPE} .fp-headline", "fpHeadlineOut", 0, 0.55)
+    + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_hero", "fpSlant", 0, 1)
+    + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_hero::after", "fpStripe", 0, 1)
+    + _hero_timeline(f'{_CSS_SCOPE} header[data-testid="stHeader"]', "fpHeroIn", 0.96, 0.98, "linear")
     + f"""/* the ETF rows and the other landing elements fade up as they scroll into view */
 {_CSS_SCOPE} .st-key-fp_quiz tbody tr,
 {_CSS_SCOPE} .st-key-fp_quiz [data-testid="stElementContainer"]:not(:has(table)) {{
@@ -247,7 +237,9 @@ animation-timeline: view(); animation-range: entry 5% entry 80%;
 }}
 @supports not (animation-timeline: view()) {{
 """ + _hero_layout(_JS_SCOPE)
-    + f"{_JS_SCOPE} .st-key-fp_hero::after {{ animation: none; opacity: var(--fp-line, 1); }}\n"
+    + f"""{_JS_SCOPE} .st-key-fp_hero {{ clip-path: {_hero_clip("var(--fp-s, 0vh)")}; }}
+{_JS_SCOPE} .st-key-fp_hero::after {{ animation: none; clip-path: {_hero_stripe("var(--fp-s, 0vh)", "var(--fp-t, 4px)")}; }}
+"""
     + """}
 }
 """).replace("__FONT__", SPLASH_FONT).replace("__WHITE__", HERO_TEXT)
@@ -892,25 +884,21 @@ def rotator_html(lead: str) -> str:
 
 
 # ----------------------------------------------------------------------------- opening hero and FAQ
-HERO_WORDMARK = "FIRE Planner"
 HERO_HEADLINE = ("Financial Independence.", "Retire Early.")
-_CHEVRON = (f'<svg viewBox="0 0 24 24" fill="none" stroke="{HERO_TEXT}" stroke-width="1.5" '
-            f'stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 12 16 19 9"/></svg>')
 
 
-def hero_html(wordmark: str = HERO_WORDMARK, headline: Tuple[str, str] = HERO_HEADLINE) -> str:
-    """Opening hero, placed inside the burgundy header (header(hero=True)); styled by HERO_CSS."""
+def hero_html(headline: Tuple[str, str] = HERO_HEADLINE) -> str:
+    """Opening hero, placed inside the burgundy header (header(hero=True)): the headline only, one
+    line per span; styled by HERO_CSS."""
     lines = "".join(f"<span>{html.escape(line)}</span>" for line in headline)
     return (f'<div class="fp-curtain">'
-            f'<div class="fp-wordmark">{html.escape(wordmark)}</div>'
             f'<div class="fp-headline" role="heading" aria-level="1">{lines}</div>'
-            f'<div class="fp-cue" aria-hidden="true"><div class="fp-chevron">{_CHEVRON}</div></div>'
             f'</div>')
 
 
 # Fallback for browsers without scroll-driven animations: runs in a height-0 component iframe (same
 # origin) and drives the same collapse in the PARENT document from scroll events (progress p of fp_head
-# from the bottom of the screen to the top, with a light inertia). Does nothing when the CSS version
+# from its first position, at the bottom of the burgundy panel, to the top, with a light inertia). Does nothing when the CSS version
 # runs or with reduced motion. One instance at a time (window.__fpHero), cleaned up when the iframe goes
 # away or the hero leaves the page. Never blocks native scrolling.
 _HERO_JS = """<!doctype html><html><head><meta charset="utf-8"></head><body><script>
@@ -925,8 +913,7 @@ _HERO_JS = """<!doctype html><html><head><meta charset="utf-8"></head><body><scr
   var hero = D.querySelector(".st-key-fp_hero"), head = D.querySelector(".st-key-fp_head"),
       bar = D.querySelector('header[data-testid="stHeader"]');
   if (!hero || !head) return;
-  var headline = curtain.querySelector(".fp-headline"), cue = curtain.querySelector(".fp-cue"),
-      word = curtain.querySelector(".fp-wordmark");
+  var headline = curtain.querySelector(".fp-headline");
   var LERP = __LERP__, alive = true, raf = 0, cur = 0, target = 0;
   curtain.classList.add("fp-js");
 
@@ -947,18 +934,17 @@ _HERO_JS = """<!doctype html><html><head><meta charset="utf-8"></head><body><scr
 
   function measure() {
     var top = head.getBoundingClientRect().top - (sc ? sc.getBoundingClientRect().top : 0);
-    var vh = sc ? sc.clientHeight : P.innerHeight, span = vh - head.offsetHeight;
+    var span = hero.offsetHeight - head.offsetHeight;          // fp_head's top on the first frame
     target = span > 0 ? clamp(1 - top / span) : 1;
   }
   function render(p) {
     var h = ease(seg(p, 0, 0.55));
     headline.style.opacity = String(1 - h);
     headline.style.transform = "translate3d(0," + (-6 * h).toFixed(3) + "vh,0)";
-    cue.style.opacity = String(0.7 * (1 - seg(p, 0, 0.06)));
-    word.style.opacity = String(1 - seg(p, 0.78, 0.97));
     head.style.opacity = String(ease(seg(p, 0.35, 0.95)));
-    hero.style.clipPath = "polygon(0 0,100% 0,100% calc(100% - " + (8 * (1 - ease(p))).toFixed(3) + "vh),0 100%)";
-    hero.style.setProperty("--fp-line", String(seg(p, 0.85, 0.97)));
+    var k = 1 - ease(p);                                      // slanted edge and stripe -> 4px hairline
+    hero.style.setProperty("--fp-s", (__SLANT__ * k).toFixed(3) + "vh");
+    hero.style.setProperty("--fp-t", (4 + (__STRIPE__ - 4) * k).toFixed(3) + "px");
     if (bar) bar.style.opacity = p >= 0.98 ? "" : String(seg(p, 0.96, 0.98));
   }
   function tick() {
@@ -982,9 +968,9 @@ _HERO_JS = """<!doctype html><html><head><meta charset="utf-8"></head><body><scr
     if (raf) P.cancelAnimationFrame(raf);
     src.removeEventListener("scroll", onScroll);
     P.removeEventListener("resize", onScroll);
-    [headline, cue, word, head].forEach(function (el) { el.style.opacity = ""; el.style.transform = ""; });
-    hero.style.clipPath = "";
-    hero.style.removeProperty("--fp-line");
+    [headline, head].forEach(function (el) { el.style.opacity = ""; el.style.transform = ""; });
+    hero.style.removeProperty("--fp-s");
+    hero.style.removeProperty("--fp-t");
     if (bar) bar.style.opacity = "";
     curtain.classList.remove("fp-js");
     if (P.__fpHero === api) P.__fpHero = null;
@@ -1001,7 +987,8 @@ _HERO_JS = """<!doctype html><html><head><meta charset="utf-8"></head><body><scr
 
 def hero_js(lerp: float = 0.12) -> str:
     """Page for st.components.v1.html(..., height=0): the scroll-event fallback of the hero."""
-    return _HERO_JS.replace("__LERP__", json.dumps(lerp))
+    return (_HERO_JS.replace("__LERP__", json.dumps(lerp)).replace("__SLANT__", HERO_SLANT.removesuffix("vh"))
+            .replace("__STRIPE__", HERO_STRIPE.removesuffix("px")))
 
 
 # (question, answer) of the FAQ panel. Edit the texts here, in one place.
