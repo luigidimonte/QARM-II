@@ -78,7 +78,7 @@ def test_landing_is_the_investment_universe_without_computation(app, monkeypatch
             "Swiss equities (SMICHA.SW), developed-market equities outside the US (EFA), emerging-market "
             "equities (EEM), US real estate (VNQ), US Treasury bonds with 7-10 year maturities (IEF), US "
             "investment-grade corporate bonds (LQD), US inflation-linked bonds (TIP) and gold (GLD).") in text
-    assert "It is capped at 15% because" in text and "no asset class can exceed 30%" in text
+    assert "Gold (GLD) because it is uncorrelated with equities" in text and "no asset class can exceed 30%" in text
     assert "until age 95" in text
     assert not app.get("progress") and downloads == [] and calls == []       # no step count, no computation
     start = button(app, "Let's start")

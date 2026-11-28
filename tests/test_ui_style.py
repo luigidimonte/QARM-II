@@ -60,7 +60,7 @@ def test_hero_html_is_the_two_line_headline_and_its_subtitle():
     assert markup == ('<div class="fp-curtain"><div class="fp-headline">'
                       '<div role="heading" aria-level="1">'
                       "<span>Financial Independence.</span><span>Retire Early.</span></div>"
-                      '<div class="fp-subtitle">Use our calculator to discover how to retire early.</div>'
+                      '<div class="fp-subtitle">Discover how to obtain it with our calculator</div>'
                       "</div></div>")
     assert "fp-chevron" in ui.hero_cue_html() and "<button" not in markup
     assert "FIRE Planner" not in markup and "fp-wordmark" not in ui.CSS     # no wordmark any more
@@ -114,3 +114,8 @@ def test_faq_and_disclaimer_contents():
 
 def test_header_buttons_are_not_part_of_the_hero():
     assert "FAQ" not in ui.hero_html() and "Disclaimer" not in ui.hero_html()
+
+
+def test_one_body_style_on_the_text_screens():
+    assert "fp-lead" not in ui.CSS                                             # no enlarged first paragraph
+    assert "text-align: justify;" in ui.CSS and "text-align-last: left;" in ui.CSS and "hyphens: auto;" in ui.CSS

@@ -467,8 +467,7 @@ WHY_UNIVERSE: List[str] = [
     "geographic diversification.",
     "Real estate (VNQ) as a real-asset component.",
     "Government, corporate and inflation-linked bonds (IEF, LQD, TIP) to reduce risk.",
-    f"Gold (GLD) because it moves differently from equities. It is capped at {opt.CONFIG['max_gold']:.0%} "
-    f"because its historical return in the sample is exceptionally high for an asset that pays no cash flows.",
+    "Gold (GLD) because it is uncorrelated with equities, and it is notoriously a good protection from inflation.",
     "Everything is converted into real Swiss francs, with optional currency hedging.",
 ]
 IN_CONTROL = (f"By default, no asset class can exceed {opt.CONFIG['max_weight']:.0%} of the portfolio (gold "
@@ -483,7 +482,7 @@ def universe_screen() -> None:
     and why, then "Let's start"."""
     with st.container(key="fp_article"):
         st.subheader("What is this app?", anchor=False)
-        st.markdown(f'<p class="fp-lead">{ABOUT_APP}</p>', unsafe_allow_html=True)
+        st.write(ABOUT_APP)
         st.subheader("The investment universe", anchor=False)
         st.write(universe_sentence())
         st.subheader("Why these investments", anchor=False)

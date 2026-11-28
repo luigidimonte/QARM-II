@@ -773,14 +773,34 @@ padding: 0 !important;
 }}
 .st-key-fp_article > div:first-child h3 {{ margin-top: 0 !important; }}
 .st-key-fp_page h2 {{ font-size: 2.3rem !important; margin: 1.25rem 0 0.25rem !important; padding: 0 !important; }}
-.st-key-fp_article p, .st-key-fp_article li, .st-key-fp_page p, .st-key-fp_page li {{
+/* one body style for every paragraph and bullet (st.markdown / st.write blocks only: not button or
+   expander labels), justified with hyphenation; the <html> element is lang="en" */
+.st-key-fp_article [data-testid="stMarkdown"] :is(p, li),
+.st-key-fp_page [data-testid="stMarkdown"] :is(p, li) {{
 font-size: 1.1rem !important;
+font-weight: 400;
 line-height: 1.75 !important;
+letter-spacing: normal;
 color: #3A3D42 !important;
+text-align: justify;
+text-justify: inter-word;
+text-align-last: left;                    /* the last line (and lines before a <br>) is not stretched */
+-webkit-hyphens: auto;
+hyphens: auto;
+overflow-wrap: break-word;
 }}
-.st-key-fp_article li, .st-key-fp_page li {{ margin-bottom: 0.5rem; }}
+/* same spacing in every block: the text starts right under its heading, paragraphs and lists 1rem apart */
+.st-key-fp_article [data-testid="stMarkdownContainer"] :is(p, ul, ol),
+.st-key-fp_page [data-testid="stMarkdownContainer"] :is(p, ul, ol) {{ margin: 0 0 1rem 0 !important; }}
+.st-key-fp_article [data-testid="stMarkdownContainer"] > :last-child,
+.st-key-fp_page [data-testid="stMarkdownContainer"] > :last-child {{ margin-bottom: 0 !important; }}
+.st-key-fp_article li, .st-key-fp_page li {{ margin: 0 0 0.5rem 0 !important; }}
+.st-key-fp_article li:last-child, .st-key-fp_page li:last-child {{ margin-bottom: 0 !important; }}
 .st-key-fp_article li::marker, .st-key-fp_page li::marker {{ color: {ACCENT_BURGUNDY}; }}
-.st-key-fp_article .fp-lead {{ font-size: 1.25rem !important; line-height: 1.7 !important; color: #23262B !important; }}
+@media (max-width: 600px) {{
+.st-key-fp_article [data-testid="stMarkdown"] :is(p, li),
+.st-key-fp_page [data-testid="stMarkdown"] :is(p, li) {{ text-align: left; }}
+}}
 .st-key-fp_page strong {{ color: #23262B; }}
 .st-key-fp_page summary p {{ font-size: 1.05rem !important; line-height: 1.5 !important; color: var(--ink) !important; }}
 .st-key-fp_start_row {{ margin-top: 2.5rem; }}
@@ -928,7 +948,7 @@ def rotator_html(lead: str) -> str:
 
 # ----------------------------------------------------------------------------- opening hero and FAQ
 HERO_HEADLINE = ("Financial Independence.", "Retire Early.")
-HERO_SUBTITLE = "Use our calculator to discover how to retire early."
+HERO_SUBTITLE = "Discover how to obtain it with our calculator"
 _CHEVRON = (f'<svg viewBox="0 0 24 24" fill="none" stroke="{ACCENT_BURGUNDY}" stroke-width="1.6" '
             f'stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 12 16 19 9"/></svg>')
 
