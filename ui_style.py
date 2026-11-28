@@ -1133,7 +1133,7 @@ DISCLAIMER: List[Tuple[str, str]] = [
     ("Main assumptions and limitations",
      "The model assumes constant savings and spending in today's Swiss francs, a fixed safe withdrawal rate "
      "and a fixed expected inflation chosen by you or by default, and independent yearly returns. It does "
-     "not include taxes, pension schemes (such as AHV or LPP), transaction costs, changes in income, job "
+     "not include taxes, pension schemes (such as AVS or LPP), transaction costs, changes in income, job "
      "loss, health or family events. Currency hedging is approximated and only covers the US dollar against "
      "the Swiss franc: some assets still carry the risk of other local currencies. Real markets can behave "
      "very differently from the simulated ones, including larger losses and longer downturns."),
