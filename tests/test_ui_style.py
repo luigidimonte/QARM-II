@@ -55,17 +55,22 @@ def test_faq_has_nine_complete_entries():
         assert question.strip().endswith("?") and answer.strip()
 
 
-def test_hero_html_is_only_the_two_line_headline():
+def test_hero_html_is_the_two_line_headline_and_its_subtitle():
     markup = ui.hero_html()
-    assert markup == ('<div class="fp-curtain"><div class="fp-headline" role="heading" aria-level="1">'
-                      "<span>Financial Independence.</span><span>Retire Early.</span></div></div>")
+    assert markup == ('<div class="fp-curtain"><div class="fp-headline">'
+                      '<div role="heading" aria-level="1">'
+                      "<span>Financial Independence.</span><span>Retire Early.</span></div>"
+                      '<div class="fp-subtitle">Use our calculator to discover how to retire early.</div>'
+                      "</div></div>")
+    assert "fp-chevron" in ui.hero_cue_html() and "<button" not in markup
     assert "FIRE Planner" not in markup and "fp-wordmark" not in ui.CSS     # no wordmark any more
 
 
-def test_hero_panel_leaves_white_below_and_ranges_start_at_the_first_frame():
-    assert 78 <= ui.HERO_SVH <= 82 and f"min-height: {ui.HERO_SVH}svh;" in ui.HERO_CSS
-    assert ui._hero_at(0) == "contain calc(20svh + 0 * (100% - 20svh))"      # first frame
-    assert "contain calc(20svh + 1 * (100% - 20svh))" in ui.HERO_CSS         # the lock
+def test_hero_panel_and_white_strip_fill_the_first_screen():
+    assert ui.HERO_SVH == 90 and "min-height: 90svh;" in ui.HERO_CSS
+    assert "height: 10svh;" in ui.HERO_CSS                                    # white strip with the cue
+    assert ui._hero_at(0) == "contain calc(10svh + 0 * (100% - 10svh))"      # first frame
+    assert "contain calc(10svh + 1 * (100% - 10svh))" in ui.HERO_CSS         # the lock
     stripe_end = ui._hero_stripe("0px", "4px")                                # the classic 4px hairline
     assert stripe_end in ui.HERO_CSS and ui.HERO_ACCENT_LINE == ui.SLATE_BLUE
 
@@ -74,7 +79,8 @@ def test_hero_collapse_is_pure_css_with_fallbacks():
     css = ui.HERO_CSS
     assert "@supports (animation-timeline: view())" in css and "view-timeline: --fp-collapse" in css
     assert "@media (prefers-reduced-motion: no-preference)" in css          # reduced motion: classic header
-    assert '[data-testid="stElementContainer"]:has(.fp-curtain) { display: none; }' in css   # default hidden
+    assert ('[data-testid="stElementContainer"]:has(.fp-curtain),\n'
+            '[data-testid="stElementContainer"]:has(.fp-cue) { display: none; }') in css   # default hidden
     assert "@supports not (animation-timeline: view())" in css and ".fp-js" in css    # JS fallback
     assert "100vw" not in css and "cubic-bezier(0.22, 1, 0.36, 1)" in css
     assert ui.HERO_CSS in ui.CSS

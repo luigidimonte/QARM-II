@@ -131,7 +131,8 @@ def show_table(df: pd.DataFrame, formats: Optional[Dict[str, Callable]] = None,
 # content fades in and Streamlit's fixed top bar reappears at the lock. Without scroll-driven animations
 # hero_js does the same from scroll events; with reduced motion, or if neither runs, the classic header
 # is shown and the hero is hidden.
-HERO_SVH = 80                 # height of the burgundy panel on the first frame (svh)
+HERO_SVH = 90                 # burgundy panel on the first frame (svh); the white strip with the scroll cue
+                              # fills the rest of the first screen, so the landing content starts below it
 HERO_SLANT = "7vh"            # rise of the slanted bottom edge, from left to right
 HERO_STRIPE = "8px"           # light-blue stripe along the slanted edge (thins to the 4px hairline)
 _HERO_OFFSET = f"{100 - HERO_SVH}svh"
@@ -159,6 +160,12 @@ __S__ .st-key-fp_head { padding-top: 3.6rem; padding-bottom: 1.4rem; }
 @media (max-width: 720px) {
 __S__ .st-key-fp_head { padding-top: 3.2rem; padding-bottom: 1.2rem; }
 }
+__S__ [data-testid="stElementContainer"]:has(.fp-cue) {
+display: block;
+height: __STRIP__svh;
+margin-top: calc(-1.6rem - 1rem);       /* starts right under the panel (its margin and the gap) */
+}
+__S__ .fp-cue { height: __STRIP__svh; }
 __S__ [data-testid="stElementContainer"]:has(.fp-curtain) {
 display: block;
 position: absolute;
@@ -168,7 +175,7 @@ margin: 0;
 pointer-events: none;
 animation: none;
 }
-""".replace("__S__", scope).replace("__H__", str(HERO_SVH))
+""".replace("__S__", scope).replace("__H__", str(HERO_SVH)).replace("__STRIP__", str(100 - HERO_SVH))
 
 
 _HERO_EASE = "cubic-bezier(0.22, 1, 0.36, 1)"
@@ -193,7 +200,8 @@ _CSS_SCOPE = ".stApp:has(.fp-curtain)"
 _JS_SCOPE = ".stApp:has(.fp-curtain.fp-js)"
 HERO_CSS = ("""
 /* ---------------------------------------------------------------- opening hero (see _hero_layout) */
-[data-testid="stElementContainer"]:has(.fp-curtain) { display: none; }
+[data-testid="stElementContainer"]:has(.fp-curtain),
+[data-testid="stElementContainer"]:has(.fp-cue) { display: none; }
 .fp-curtain { position: absolute; inset: 0; }
 .fp-headline {
 position: absolute;
@@ -211,6 +219,21 @@ color: __WHITE__;
 overflow-wrap: break-word;
 }
 .fp-headline span { display: block; }
+.fp-subtitle {
+margin-top: 1.2rem;
+font-family: __FONT__ !important;
+font-size: clamp(1.05rem, 1.7vw, 1.6rem);
+font-weight: 400;
+line-height: 1.35;
+letter-spacing: 0;
+color: rgba(255, 255, 255, 0.85);
+}
+/* scroll cue in the white strip under the diagonal (outside the clipped panel) */
+.fp-cue { height: 100%; display: flex; align-items: center; justify-content: center; }
+.fp-chevron { width: 1.6rem; height: 1.6rem; animation: fpBounce 2.4s ease-in-out infinite; }
+.fp-chevron svg { display: block; width: 100%; height: 100%; }
+@keyframes fpBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+@keyframes fpHeroOut { from { opacity: 1; } to { opacity: 0; } }
 @keyframes fpHeroIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fpHeadlineOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate3d(0, -6vh, 0); } }
 @keyframes fpSlant { from { clip-path: __CLIP0__; } to { clip-path: __CLIP1__; } }
@@ -225,6 +248,7 @@ overflow-wrap: break-word;
     + f"{_CSS_SCOPE} .st-key-fp_head {{ view-timeline: --fp-collapse block; }}\n"
     + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_head", "fpHeroIn", 0.35, 0.95)
     + _hero_timeline(f"{_CSS_SCOPE} .fp-headline", "fpHeadlineOut", 0, 0.55)
+    + _hero_timeline(f"{_CSS_SCOPE} .fp-cue", "fpHeroOut", 0, 0.08, "linear")
     + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_hero", "fpSlant", 0, 1)
     + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_hero::after", "fpStripe", 0, 1)
     + _hero_timeline(f'{_CSS_SCOPE} header[data-testid="stHeader"]', "fpHeroIn", 0.96, 0.98, "linear")
@@ -885,15 +909,24 @@ def rotator_html(lead: str) -> str:
 
 # ----------------------------------------------------------------------------- opening hero and FAQ
 HERO_HEADLINE = ("Financial Independence.", "Retire Early.")
+HERO_SUBTITLE = "Use our calculator to discover how to retire early."
+_CHEVRON = (f'<svg viewBox="0 0 24 24" fill="none" stroke="{ACCENT_BURGUNDY}" stroke-width="1.6" '
+            f'stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 12 16 19 9"/></svg>')
 
 
-def hero_html(headline: Tuple[str, str] = HERO_HEADLINE) -> str:
-    """Opening hero, placed inside the burgundy header (header(hero=True)): the headline only, one
-    line per span; styled by HERO_CSS."""
+def hero_html(headline: Tuple[str, str] = HERO_HEADLINE, subtitle: str = HERO_SUBTITLE) -> str:
+    """Opening hero, placed inside the burgundy header (header(hero=True)): the headline (one line per
+    span) and its subtitle, which fade out together; styled by HERO_CSS."""
     lines = "".join(f"<span>{html.escape(line)}</span>" for line in headline)
-    return (f'<div class="fp-curtain">'
-            f'<div class="fp-headline" role="heading" aria-level="1">{lines}</div>'
-            f'</div>')
+    return (f'<div class="fp-curtain"><div class="fp-headline">'
+            f'<div role="heading" aria-level="1">{lines}</div>'
+            f'<div class="fp-subtitle">{html.escape(subtitle)}</div>'
+            f'</div></div>')
+
+
+def hero_cue_html() -> str:
+    """Scroll cue for the white strip under the hero (placed right after the header)."""
+    return f'<div class="fp-cue" aria-hidden="true"><div class="fp-chevron">{_CHEVRON}</div></div>'
 
 
 # Fallback for browsers without scroll-driven animations: runs in a height-0 component iframe (same
@@ -913,7 +946,7 @@ _HERO_JS = """<!doctype html><html><head><meta charset="utf-8"></head><body><scr
   var hero = D.querySelector(".st-key-fp_hero"), head = D.querySelector(".st-key-fp_head"),
       bar = D.querySelector('header[data-testid="stHeader"]');
   if (!hero || !head) return;
-  var headline = curtain.querySelector(".fp-headline");
+  var headline = curtain.querySelector(".fp-headline"), cue = D.querySelector(".fp-cue");
   var LERP = __LERP__, alive = true, raf = 0, cur = 0, target = 0;
   curtain.classList.add("fp-js");
 
@@ -942,6 +975,7 @@ _HERO_JS = """<!doctype html><html><head><meta charset="utf-8"></head><body><scr
     headline.style.opacity = String(1 - h);
     headline.style.transform = "translate3d(0," + (-6 * h).toFixed(3) + "vh,0)";
     head.style.opacity = String(ease(seg(p, 0.35, 0.95)));
+    if (cue) cue.style.opacity = String(1 - seg(p, 0, 0.08));
     var k = 1 - ease(p);                                      // slanted edge and stripe -> 4px hairline
     hero.style.setProperty("--fp-s", (__SLANT__ * k).toFixed(3) + "vh");
     hero.style.setProperty("--fp-t", (4 + (__STRIPE__ - 4) * k).toFixed(3) + "px");
@@ -968,7 +1002,7 @@ _HERO_JS = """<!doctype html><html><head><meta charset="utf-8"></head><body><scr
     if (raf) P.cancelAnimationFrame(raf);
     src.removeEventListener("scroll", onScroll);
     P.removeEventListener("resize", onScroll);
-    [headline, head].forEach(function (el) { el.style.opacity = ""; el.style.transform = ""; });
+    [headline, head, cue].forEach(function (el) { if (el) { el.style.opacity = ""; el.style.transform = ""; } });
     hero.style.removeProperty("--fp-s");
     hero.style.removeProperty("--fp-t");
     if (bar) bar.style.opacity = "";
@@ -1062,3 +1096,5 @@ def header(title: str, lead: str, hero: bool = False) -> None:
                 unsafe_allow_html=True,
             )
             components.html(rotator_html(lead), height=160)
+    if hero:
+        st.markdown(hero_cue_html(), unsafe_allow_html=True)
