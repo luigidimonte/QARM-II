@@ -755,14 +755,36 @@ box-shadow: 0 6px 16px rgba(17,17,17,0.04);
 [data-testid="stExpander"] summary p {{ font-size: 1rem; font-weight: 500; color: var(--ink); }}
 /* Alerts */
 [data-testid="stAlert"], [data-testid="stAlertContainer"] {{ border-radius: {CARD_RADIUS} !important; }}
-/* FAQ panel (st.dialog): app fonts, rounded */
-div[role="dialog"] {{ border-radius: {CARD_RADIUS} !important; }}
-/* the dialog title is its first child (Streamlit renders it as a plain div, not a heading) */
-div[role="dialog"] > div:first-child, div[role="dialog"] > div:first-child * {{
-font-family: {FONT_SERIF} !important; font-size: 1.6rem !important; font-weight: 600 !important;
-letter-spacing: -0.01em; color: var(--ink) !important;
+/* Article screens (Investment universe, FAQ, Disclaimer): one centred reading column on the white page,
+   no card; serif headings, body text in a comfortable size and line height, burgundy bullets */
+.st-key-fp_article, .st-key-fp_page {{
+width: 100%;
+margin: 0 auto;
+padding: 2.25rem 0 3.5rem;                /* + the header margin and gap: about 4.5-5rem under the header */
+box-sizing: border-box;
 }}
-div[role="dialog"] [data-testid="stExpander"] p {{ font-family: {FONT_STACK}; }}
+.st-key-fp_article {{ max-width: 720px; }}
+.st-key-fp_page {{ max-width: 820px; }}
+.st-key-fp_article h3, .st-key-fp_page h3 {{
+font-size: 1.7rem !important;
+line-height: 1.25 !important;
+margin: 1.5rem 0 -0.25rem !important;     /* + the 1rem element gap: about 2.5rem above, 0.75rem below */
+padding: 0 !important;
+}}
+.st-key-fp_article > div:first-child h3 {{ margin-top: 0 !important; }}
+.st-key-fp_page h2 {{ font-size: 2.3rem !important; margin: 1.25rem 0 0.25rem !important; padding: 0 !important; }}
+.st-key-fp_article p, .st-key-fp_article li, .st-key-fp_page p, .st-key-fp_page li {{
+font-size: 1.1rem !important;
+line-height: 1.75 !important;
+color: #3A3D42 !important;
+}}
+.st-key-fp_article li, .st-key-fp_page li {{ margin-bottom: 0.5rem; }}
+.st-key-fp_article li::marker, .st-key-fp_page li::marker {{ color: {ACCENT_BURGUNDY}; }}
+.st-key-fp_article .fp-lead {{ font-size: 1.25rem !important; line-height: 1.7 !important; color: #23262B !important; }}
+.st-key-fp_page strong {{ color: #23262B; }}
+.st-key-fp_page summary p {{ font-size: 1.05rem !important; line-height: 1.5 !important; color: var(--ink) !important; }}
+.st-key-fp_start_row {{ margin-top: 2.5rem; }}
+.st-key-fp_start_row button {{ min-width: 13rem; }}
 
 /* Accessibility */
 @media (prefers-reduced-motion: reduce) {{
@@ -1069,7 +1091,7 @@ FAQ: List[Tuple[str, str]] = [
      "US equities and gold, so they are probably optimistic."),
 ]
 
-# Disclaimer dialog: bold intro, then (title, text) sections. Edit the texts here, in one place.
+# Disclaimer page: bold intro, then (title, text) sections, then the contact block. Edit the texts here.
 DISCLAIMER_INTRO = ("Last updated: November 28, 2026. FIRE Planner is an educational tool. The information and "
                     "results it provides are for educational and informational purposes only. They are not "
                     "financial, investment, tax or legal advice.")
@@ -1128,12 +1150,15 @@ DISCLAIMER: List[Tuple[str, str]] = [
     ("Geographic scope",
      "The app is designed for investors whose reference currency is the Swiss franc and uses Swiss "
      "inflation data. If you are in a different situation, the results may not be applicable to you."),
-    ("Contact",
-     "For questions about this disclaimer or the app: Luigi Dimonte (luigi.dimonte@unil.ch), Matteo "
-     "Fantozzi (matteo.fantozzi@unil.ch), Alessandra Failla (alessandra.failla@unil.ch), Omar Jebril "
-     "Oueslati (omarjebril.oueslati@unil.ch)."),
     ("Acknowledgment",
      "By using FIRE Planner you confirm that you have read and understood this disclaimer and accept it."),
+]
+DISCLAIMER_CONTACT_LINE = "For questions about this disclaimer or the app:"
+DISCLAIMER_CONTACTS: List[Tuple[str, str]] = [
+    ("Luigi Dimonte", "luigi.dimonte@unil.ch"),
+    ("Matteo Fantozzi", "matteo.fantozzi@unil.ch"),
+    ("Alessandra Failla", "alessandra.failla@unil.ch"),
+    ("Omar Jebril Oueslati", "omarjebril.oueslati@unil.ch"),
 ]
 RESULTS_NOTE = "Educational project, not financial advice. Results are estimates, not guarantees."
 

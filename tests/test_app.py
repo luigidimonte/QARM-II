@@ -72,7 +72,7 @@ def test_landing_is_the_investment_universe_without_computation(app, monkeypatch
     app.run()
     assert app.session_state["step"] == UNIVERSE and not app.exception
     assert [h.value for h in app.subheader] == LANDING_HEADINGS
-    assert not app.table                                                       # text instead of the ETF table
+    assert not app.table and bordered_blocks(app.main) == 0                   # article: no table, no card
     text = " ".join(m.value for m in app.markdown)
     assert ("Your plan invests in 9 exchange-traded funds (ETFs), one for each asset class: US equities (SPY), "
             "Swiss equities (SMICHA.SW), developed-market equities outside the US (EFA), emerging-market "
@@ -142,31 +142,92 @@ def test_faq_and_disclaimer_in_the_header_on_every_screen(app, step):
     assert ".st-key-fp_faq " not in ui.CSS and ".st-key-fp_faq{" not in ui.CSS
 
 
-@pytest.mark.parametrize("label,titles", [("FAQ", [q for q, _ in ui.FAQ]),
-                                          ("Disclaimer", [t for t, _ in ui.DISCLAIMER])])
-@pytest.mark.parametrize("step", [ASSUMPTIONS, RESULTS])
-def test_dialogs_open_without_changing_the_state(app, monkeypatch, step, label, titles):
+def snapshot_without_page(at) -> dict:
+    return {k: v for k, v in snapshot(at).items() if k != "page"}
+
+
+def bordered_blocks(node) -> int:
+    """Number of st.container(border=True) blocks under node."""
+    n = 0
+    for child in getattr(node, "children", {}).values():
+        proto = getattr(child, "proto", None)
+        if proto is not None and hasattr(proto, "flex_container") and proto.flex_container.border:
+            n += 1
+        n += bordered_blocks(child)
+    return n
+
+
+def test_no_dialogs_left():
+    with open(os.path.join(ROOT, "app_fire.py"), encoding="utf8") as f:
+        assert "st.dialog" not in f.read()
+
+
+@pytest.mark.parametrize("step", [WELCOME, ASSUMPTIONS, RESULTS])
+def test_faq_page_replaces_the_screen_and_back_restores_it(app, monkeypatch, step):
     app.session_state["step"] = step
+    app.session_state["swr"] = 3.5
     app.run()
     calls = count_resampling(monkeypatch)
-    before = snapshot(app)
-    button(app, label).click().run()
-    assert not app.exception and not app.error
-    assert [e.label for e in app.expander][-len(titles):] == titles
-    if label == "Disclaimer":
-        assert any(m.value == f"**{ui.DISCLAIMER_INTRO}**" for m in app.markdown)
-        assert [e.proto.expanded for e in app.expander][-len(titles):] == [True] + [False] * (len(titles) - 1)
-    assert app.session_state["step"] == step and snapshot(app) == before
-    assert calls == []                                  # no resampling (cache key unchanged)
+    before, headings = snapshot(app), [h.value for h in app.subheader]
+    button(app, "FAQ").click().run()
+    assert not app.exception and app.session_state["page"] == "faq"
+    assert [h.value for h in app.header] == ["Frequently asked questions"]
+    assert [e.label for e in app.expander] == [q for q, _ in ui.FAQ]            # only the FAQ on the page
+    assert not any(e.proto.expanded for e in app.expander) and not app.get("progress") and not app.tabs
+    assert not hero_shown(app) and [b.label for b in app.button].count("\u2190 Back") == 2
+    button(app, "Disclaimer").click().run()                                    # the other header button
+    assert app.session_state["page"] == "disclaimer"
+    button(app, "\u2190 Back").click().run()
+    assert app.session_state["page"] is None and app.session_state["step"] == step
+    assert snapshot(app) == before and [h.value for h in app.subheader] == headings
+    assert calls == []                                                         # nothing recomputed
+    if step == ASSUMPTIONS:
+        assert app.slider(key="_swr").value == 3.5                             # the answer is still shown
 
 
-def test_results_show_the_educational_note_and_open_the_disclaimer(app):
+def test_active_header_button_goes_back(app):
+    app.session_state["step"] = WELCOME
+    app.run()
+    button(app, "Disclaimer").click().run()
+    assert app.session_state["page"] == "disclaimer"
+    button(app, "Disclaimer").click().run()
+    assert app.session_state["page"] is None and app.session_state["step"] == WELCOME
+
+
+def test_disclaimer_page_is_one_text_with_the_contact_block_last(app):
+    app.session_state["step"] = WELCOME
+    app.run()
+    button(app, "Disclaimer").click().run()
+    assert not app.expander and [h.value for h in app.header] == ["Disclaimer"]
+    titles = [t for t, _ in ui.DISCLAIMER]
+    assert [h.value for h in app.subheader] == titles + ["Contact"] and len(titles) == 12
+    assert titles[-1] == "Acknowledgment" and "Contact" not in titles
+    text = [m.value for m in app.markdown]
+    assert f"**{ui.DISCLAIMER_INTRO}**" in text
+    contact = next(m for m in text if m.startswith(ui.DISCLAIMER_CONTACT_LINE))
+    assert contact.count("](mailto:") == 4 and "Luigi Dimonte - [luigi.dimonte@unil.ch](mailto:luigi.dimonte@unil.ch)" in contact
+    assert text.index(contact) == len(text) - 1 or all("fp-" in m for m in text[text.index(contact) + 1:])
+    assert "- we are not financial advisors or investment advisors" in " ".join(text)   # list as bullets
+
+
+def test_hero_never_on_the_pages(app):
+    app.run()
+    assert hero_shown(app)
+    button(app, "FAQ").click().run()
+    assert not hero_shown(app) and not hero_script_shown(app)
+    button(app, "\u2190 Back").click().run()
+    assert app.session_state["step"] == UNIVERSE and hero_shown(app)            # not seen yet: back on landing
+
+
+def test_results_note_opens_the_disclaimer_page(app, monkeypatch):
     app.session_state["step"] = RESULTS
     app.run()
+    calls = count_resampling(monkeypatch)
     assert any(c.value == ui.RESULTS_NOTE for c in app.caption)
     button(app, "Read the disclaimer").click().run()
-    assert not app.exception and app.session_state["step"] == RESULTS
-    assert [e.label for e in app.expander][-len(ui.DISCLAIMER):] == [t for t, _ in ui.DISCLAIMER]
+    assert not app.exception and app.session_state["page"] == "disclaimer" and not app.tabs
+    button(app, "\u2190 Back").click().run()
+    assert app.session_state["step"] == RESULTS and len(app.tabs) == 3 and calls == []
 
 
 def test_hero_once_per_session_on_the_first_landing_only(app):

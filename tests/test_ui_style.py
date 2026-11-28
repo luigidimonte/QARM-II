@@ -103,7 +103,7 @@ def test_splash_texts_and_header_title_use_the_system_font_stack():
 
 
 def test_faq_and_disclaimer_contents():
-    assert len(ui.FAQ) == 9 and len(ui.DISCLAIMER) == 13
+    assert len(ui.FAQ) == 9 and len(ui.DISCLAIMER) == 12 and len(ui.DISCLAIMER_CONTACTS) == 4
     assert ui.DISCLAIMER_INTRO.startswith("Last updated: November 28, 2026.")
     for title, text in ui.DISCLAIMER:
         assert title.strip() and text.strip()

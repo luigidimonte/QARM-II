@@ -42,7 +42,7 @@ DEFAULTS: Dict = dict(PRESETS["Mid career (40)"], name="", swr=4.0, infl=1.0,
 NO_PREF, OWN_PREF = "No preference", "Yes"
 PREF_QUESTION = "Do you have preferences about where you would like to be invested?"
 DEFAULT_LOWER, DEFAULT_UPPER = (tuple(float(v) for v in b) for b in opt.weight_bounds(TICKERS))
-DEFAULTS.update(prefs=NO_PREF, rules=None, risk_manual=False, hero_seen=False,
+DEFAULTS.update(prefs=NO_PREF, rules=None, risk_manual=False, hero_seen=False, page=None,
                 **{f"lo_{t}": round(lo * 100, 6) for t, lo in zip(TICKERS, DEFAULT_LOWER)},
                 **{f"hi_{t}": round(hi * 100, 6) for t, hi in zip(TICKERS, DEFAULT_UPPER)})
 DEFAULT_RULES_TEXT = (f"At most {opt.CONFIG['max_weight']:.0%} in any asset class, at most "
@@ -191,33 +191,92 @@ def start_questionnaire() -> None:
 
 
 def show_hero() -> bool:
-    """The opening hero: once per session, on the first landing screen only (not after Back or Start over)."""
-    return st.session_state["step"] == UNIVERSE_STEP and not st.session_state["hero_seen"]
+    """The opening hero: once per session, on the first landing screen only (not after Back or Start over,
+    never on the FAQ or Disclaimer page)."""
+    s = st.session_state
+    return s["step"] == UNIVERSE_STEP and not s["hero_seen"] and s["page"] is None
 
 
-@st.dialog("Frequently asked questions", width="large")
-def faq_dialog() -> None:
-    """FAQ panel: one collapsed expander per question. Opening or closing it changes no answer."""
+# ----------------------------------------------------------------------------- FAQ and Disclaimer pages
+PAGES: Dict[str, str] = {"faq": "Frequently asked questions", "disclaimer": "Disclaimer"}
+
+
+def toggle_page(page: str) -> None:
+    """Header button: open that page in place of the current screen, or go back if it is open. Only the
+    page flag changes: step, answers and results stay as they are."""
+    st.session_state["page"] = None if st.session_state["page"] == page else page
+
+
+def close_page() -> None:
+    st.session_state["page"] = None
+
+
+def header_actions() -> None:
+    """FAQ and Disclaimer buttons of the burgundy header (styled in ui_style.py), on every screen."""
+    st.button("FAQ", key="fp_faq_btn", on_click=toggle_page, args=("faq",))
+    st.button("Disclaimer", key="fp_disclaimer_btn", on_click=toggle_page, args=("disclaimer",))
+
+
+def back_button(where: str) -> None:
+    st.button("\u2190 Back", key=f"fp_page_back_{where}", on_click=close_page)
+
+
+def scroll_to_top(page: str) -> None:
+    """A newly opened page starts at the top (height-0 iframe; its content changes with the page, so it
+    runs again when switching between pages)."""
+    components.html(f"<script>/* {page} */ try {{ var d = window.parent.document, "
+                    f"m = d.querySelector('[data-testid=\"stMain\"]'); (m || d.scrollingElement).scrollTo(0, 0); "
+                    f"}} catch (e) {{}}</script>", height=0)
+
+
+def list_parts(text: str) -> Optional[tuple]:
+    """'Intro: a; b; c. Rest' -> ('Intro:', [a, b, c.], 'Rest'), so a semicolon list can be shown as bullet
+    points with the same words; None for a plain paragraph."""
+    head, sep, rest = text.partition(": ")
+    if not sep or "; " not in rest:
+        return None
+    dot = rest.find(". ", rest.rfind("; "))
+    items, tail = (rest, "") if dot == -1 else (rest[:dot + 1], rest[dot + 2:])
+    return head + ":", items.split("; "), tail
+
+
+def faq_page() -> None:
+    st.header(PAGES["faq"], anchor=False)
     for question, answer in ui.FAQ:
         with st.expander(question):
             st.markdown(answer)
 
 
-@st.dialog("Disclaimer", width="large")
-def disclaimer_dialog() -> None:
-    """Disclaimer panel: bold intro, one expander per section (the first open). Changes no answer."""
+def disclaimer_page() -> None:
+    st.header(PAGES["disclaimer"], anchor=False)
     st.markdown(f"**{ui.DISCLAIMER_INTRO}**")
-    for i, (title, text) in enumerate(ui.DISCLAIMER):
-        with st.expander(title, expanded=i == 0):
+    for title, text in ui.DISCLAIMER:
+        st.subheader(title, anchor=False)
+        parts = list_parts(text)
+        if parts is None:
             st.markdown(text)
+        else:
+            head, items, tail = parts
+            st.markdown(head)
+            st.markdown("\n".join(f"- {item}" for item in items))
+            if tail:
+                st.markdown(tail)
+    st.divider()
+    st.subheader("Contact", anchor=False)
+    st.markdown(ui.DISCLAIMER_CONTACT_LINE + "  \n" + "  \n".join(
+        f"{name} - [{email}](mailto:{email})" for name, email in ui.DISCLAIMER_CONTACTS))
 
 
-def header_actions() -> None:
-    """FAQ and Disclaimer buttons of the burgundy header (styled in ui_style.py), on every screen."""
-    if st.button("FAQ", key="fp_faq_btn"):
-        faq_dialog()
-    if st.button("Disclaimer", key="fp_disclaimer_btn"):
-        disclaimer_dialog()
+def text_page(page: str) -> None:
+    """FAQ or Disclaimer in place of the current screen, as an article, with Back at the top and bottom."""
+    with st.container(key="fp_page"):
+        back_button("top")
+        if page == "faq":
+            faq_page()
+        else:
+            disclaimer_page()
+        back_button("bottom")
+    scroll_to_top(page)
 
 
 def apply_preset(name: str) -> None:
@@ -420,19 +479,19 @@ IN_CONTROL = (f"By default, no asset class can exceed {opt.CONFIG['max_weight']:
 
 
 def universe_screen() -> None:
-    """Intro screen before the questionnaire: what the app does, the ETFs it invests in and why."""
-    with st.container(border=True):
+    """Intro screen before the questionnaire, as an article: what the app does, the ETFs it invests in
+    and why, then "Let's start"."""
+    with st.container(key="fp_article"):
         st.subheader("What is this app?", anchor=False)
-        st.write(ABOUT_APP)
+        st.markdown(f'<p class="fp-lead">{ABOUT_APP}</p>', unsafe_allow_html=True)
         st.subheader("The investment universe", anchor=False)
         st.write(universe_sentence())
         st.subheader("Why these investments", anchor=False)
         st.markdown("\n".join(f"- {reason}" for reason in WHY_UNIVERSE))
         st.subheader("You stay in control", anchor=False)
         st.write(IN_CONTROL)
-    _, _, start = st.columns([1, 2.5, 1])
-    start.button("Let's start", type="primary", on_click=start_questionnaire, width="stretch",
-                 key="fp_start")
+        with st.container(key="fp_start_row", horizontal=True, horizontal_alignment="center"):
+            st.button("Let's start", type="primary", on_click=start_questionnaire, key="fp_start")
 
 
 def questionnaire(rets: pd.DataFrame) -> None:
@@ -809,8 +868,8 @@ def tab_probability(profile: fire.ClientProfile, sim: fire.WealthSimulation, gri
     st.caption(mc_caption(summary, sim))
     with st.container(key="fp_note", horizontal=True, vertical_alignment="center"):
         st.caption(ui.RESULTS_NOTE)
-        if st.button("Read the disclaimer", type="tertiary", key="fp_disclaimer_results"):
-            disclaimer_dialog()
+        st.button("Read the disclaimer", type="tertiary", key="fp_disclaimer_results",
+                  on_click=toggle_page, args=("disclaimer",))
     st.divider()
     st.subheader(f"Possible wealth at {profile.target_age}", anchor=False)
     K = fire.fire_target(profile.expenses, profile.swr)
@@ -937,6 +996,9 @@ def main() -> None:
         hero=hero,
         actions=header_actions,
     )
+    if st.session_state["page"] in PAGES:             # FAQ / Disclaimer: no data, no computation
+        text_page(st.session_state["page"])
+        return
 
     if st.session_state["step"] == UNIVERSE_STEP:     # intro screen: no data download, no computation
         with st.container(key="fp_quiz"):
