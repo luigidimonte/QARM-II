@@ -716,7 +716,22 @@ def tab_probability(profile: fire.ClientProfile, sim: fire.WealthSimulation, gri
     what_if(profile, sim, grid, summary)
 
 
-def tab_portfolio(model: Dict, profile: fire.ClientProfile, path: pd.DataFrame) -> None:
+def hedging_cards(x: np.ndarray, tickers: List[str], wealth: float, hedge_cost: float) -> None:
+    """USD/CHF exposure of the portfolio today, with the other hedging case for the same weights."""
+    hedged = bool(st.session_state["hedged"])
+    fx = data.currency_exposure(x, tickers, hedged, wealth)
+    with st.container(key="fp_fx"):
+        c1, c2, c3 = st.columns(3)
+        other = (f"If unhedged, same portfolio: {pct(fx['unhedged'], 0)}" if hedged
+                 else f"If hedged, same portfolio: {pct(fx['hedged'], 0)}")
+        c1.metric("Exposed to currency risk", pct(fx["current"], 0), delta=other, delta_color="off")
+        c2.metric("Forward hedge (notional)", pct(fx["notional"], 0),
+                  delta=chf(fx["notional_chf"]) if fx["notional_chf"] else None, delta_color="off")
+        c3.metric("Estimated yearly hedging cost", pct(hedge_cost, 2) if hedged else "0%")
+        st.caption("EEM keeps the risk of its local currencies against the dollar; only USD/CHF is hedged.")
+
+
+def tab_portfolio(model: Dict, profile: fire.ClientProfile, path: pd.DataFrame, hedge_cost: float) -> None:
     tickers = model["tickers"]
     W = fire.weights_table(path, tickers)
     x_today = W.iloc[0].values
@@ -735,6 +750,7 @@ def tab_portfolio(model: Dict, profile: fire.ClientProfile, path: pd.DataFrame) 
                        f"({chf(profile.savings)}). {risk}")
     with c2:
         ui.show(donut_chart(x_today, tickers, profile.wealth))
+    hedging_cards(x_today, tickers, profile.wealth, hedge_cost)
     st.divider()
 
     st.subheader("How the portfolio changes over time", anchor=False)
@@ -830,6 +846,7 @@ def main() -> None:
         st.stop()
     for w in market.warnings:
         st.warning(w)
+    hedge_cost = data.average_hedge_cost(month_end.index, market.usd_1y, market.chf_curve[1], rets.index)
     problems = data.validate_returns(rets, TICKERS)
     if problems:
         st.error("The market data is not usable: " + " ".join(problems))
@@ -878,7 +895,7 @@ def main() -> None:
     with t1:
         tab_profile(profile, sim, gb)
     with t2:
-        tab_portfolio(model, profile, sim.path)
+        tab_portfolio(model, profile, sim.path, hedge_cost)
     with t3:
         tab_probability(profile, sim, grid, summary)
 

@@ -121,3 +121,37 @@ def test_validate_returns_flags_problems(monthly):
     assert any("No data for: XYZ" in p for p in data.validate_returns(monthly, TICKERS + ["XYZ"]))
     assert any("months" in p for p in data.validate_returns(monthly.iloc[:30], TICKERS))
 
+
+
+# ----------------------------------------------------------------------------- currency exposure
+TICKERS8 = list(data.ASSETS)
+WEIGHTS8 = np.array([0.30, 0.25, 0.10, 0.05, 0.10, 0.05, 0.05, 0.10])
+
+
+def test_currency_exposure_is_the_sum_of_usd_weights():
+    assert WEIGHTS8.sum() == pytest.approx(1.0)
+    usd = sum(w for w, t in zip(WEIGHTS8, TICKERS8) if data.ASSETS[t]["ccy"] == "USD")
+    assert usd == pytest.approx(1.0 - 0.25)                       # everything except SMICHA.SW
+    off = data.currency_exposure(WEIGHTS8, TICKERS8, hedged=False, wealth=200_000)
+    on = data.currency_exposure(WEIGHTS8, TICKERS8, hedged=True, wealth=200_000)
+    for fx in (off, on):                                          # same weights: same "other case"
+        assert fx["unhedged"] == pytest.approx(usd) and fx["hedged"] == 0.0
+    assert off["current"] == pytest.approx(usd) and off["notional"] == 0.0
+    assert on["current"] == 0.0 and on["notional"] == pytest.approx(usd)  # residual 0, 100% of USD hedged
+    assert on["notional_chf"] == pytest.approx(usd * 200_000)
+
+
+def test_currency_exposure_without_wealth():
+    fx = data.currency_exposure(WEIGHTS8, TICKERS8, hedged=True, wealth=0.0)
+    assert fx["notional"] == pytest.approx(0.75) and fx["notional_chf"] is None
+    assert data.currency_exposure([0, 1, 0, 0, 0, 0, 0, 0], TICKERS8, hedged=True)["notional"] == 0.0
+
+
+def test_average_hedge_cost_is_the_annualised_mean_carry():
+    dates = pd.date_range("2020-01-31", periods=25, freq="ME")
+    usd = pd.Series(0.04, index=pd.date_range("2019-12-01", "2022-03-01"))
+    chf = pd.Series(0.01, index=pd.period_range("2019-12", "2022-03", freq="M"))
+    cost = data.average_hedge_cost(dates, usd, chf)
+    assert cost == pytest.approx(1 - 1.01 / 1.04)                 # constant rates: the carry itself
+    assert data.average_hedge_cost(dates, chf.rename(None).to_timestamp().resample("D").ffill(), chf) == \
+        pytest.approx(0.0, abs=1e-12)

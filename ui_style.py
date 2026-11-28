@@ -331,6 +331,13 @@ border-color: {SLATE_BLUE};
 [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {{
 white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
 }}
+/* currency-hedging cards: labels, values and the second line stay on one line, no delta arrow */
+.st-key-fp_fx [data-testid="stMetricLabel"], .st-key-fp_fx [data-testid="stMetricLabel"] *,
+.st-key-fp_fx [data-testid="stMetricValue"], .st-key-fp_fx [data-testid="stMetricDelta"] {{
+white-space: nowrap !important;
+}}
+.st-key-fp_fx [data-testid="stMetricDelta"] svg {{ display: none; }}
+.st-key-fp_fx [data-testid="stCaptionContainer"] {{ margin-top: 0.4rem; }}
 [data-testid="stMetricLabel"] p {{
 font-size: 0.9rem !important;
 font-weight: 500;

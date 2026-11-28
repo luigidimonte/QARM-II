@@ -406,3 +406,27 @@ def test_zero_wealth_and_zero_savings_is_stopped_with_a_message(app):
     app.run()
     assert not app.exception
     assert any("nothing to invest" in e.value for e in app.error)
+
+
+# ----------------------------------------------------------------------------- currency hedging cards
+@pytest.mark.parametrize("hedged,wealth", [(True, 100_000), (False, 100_000), (True, 0)])
+def test_hedging_cards_follow_the_weights_of_today(app, hedged, wealth):
+    app.session_state["step"] = RESULTS
+    app.session_state["hedged"] = hedged
+    app.session_state["wealth"] = wealth
+    app.run()
+    assert not app.exception and not app.error
+    w = next(t.value for t in app.table if "Weight" in t.value.columns and "Asset class" in t.value.columns
+             and "New target weight" not in t.value.columns)["Weight"].astype(float)
+    usd = f"{w.drop('SMICHA.SW').sum():.0%}"
+    m = {x.label: x for x in app.metric}
+    exposed, notional, cost = (m["Exposed to currency risk"], m["Forward hedge (notional)"],
+                               m["Estimated yearly hedging cost"])
+    if hedged:
+        assert exposed.value == "0%" and exposed.proto.delta == f"If unhedged, same portfolio: {usd}"
+        assert notional.value == usd and cost.value.endswith("%") and cost.value != "0%"
+        assert (notional.proto.delta.startswith("CHF")) == (wealth > 0)
+    else:
+        assert exposed.value == usd and exposed.proto.delta == "If hedged, same portfolio: 0%"
+        assert notional.value == "0%" and cost.value == "0%"
+    assert any("only USD/CHF is hedged" in c.value for c in app.caption)

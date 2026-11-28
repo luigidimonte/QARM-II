@@ -95,6 +95,29 @@ def hedge_carry(dates: pd.DatetimeIndex, usd_1y: pd.Series, chf_1y: pd.Series) -
     return (1.0 + pd.Series(rates.values, index=dates)) / (1.0 + _at_dates(usd_1y, dates))
 
 
+def average_hedge_cost(dates: pd.DatetimeIndex, usd_1y: pd.Series, chf_1y: pd.Series,
+                       sample: Optional[pd.DatetimeIndex] = None) -> float:
+    """Average yearly cost of the USD/CHF hedge over the sample: 1 - (mean monthly carry)^12, with
+    the monthly carry ((1 + r_CHF) / (1 + r_USD))^(1/12) known at the start of each month, exactly
+    as in real_chf_returns. Positive when USD rates are above CHF rates."""
+    monthly = (hedge_carry(dates, usd_1y, chf_1y) ** (1.0 / MONTHS_PER_YEAR)).shift(1)
+    if sample is not None:
+        monthly = monthly.reindex(sample)
+    return float(1.0 - monthly.dropna().mean() ** MONTHS_PER_YEAR)
+
+
+def currency_exposure(weights, tickers: List[str], hedged: bool, wealth: float = 0.0,
+                      assets: Dict[str, Dict] = ASSETS) -> Dict[str, Optional[float]]:
+    """USD/CHF exposure of a portfolio. usd = sum of the weights of USD assets; unhedged and hedged
+    = exposure to USD/CHF without and with the hedge (0); notional = share of the portfolio sold
+    forward (an overlay on top of the 100%, the hedge covers the whole USD part), notional_chf =
+    notional in CHF (None if wealth <= 0)."""
+    usd = float(sum(w for w, t in zip(weights, tickers) if assets[t]["ccy"] == "USD"))
+    notional = usd if hedged else 0.0
+    return {"usd": usd, "unhedged": usd, "hedged": 0.0, "current": 0.0 if hedged else usd,
+            "notional": notional, "notional_chf": notional * wealth if wealth > 0 else None}
+
+
 def real_chf_returns(month_end: pd.DataFrame, usdchf: pd.Series, usd_1y: pd.Series, chf_1y: pd.Series,
                      cpi: pd.Series, hedged: bool, assets: Dict[str, Dict] = ASSETS) -> pd.DataFrame:
     """Monthly real returns in CHF from month-end local prices.
