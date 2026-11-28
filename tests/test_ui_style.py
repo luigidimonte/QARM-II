@@ -47,3 +47,15 @@ def test_theme_font_matches_font_stack():
     assert families[-1] == "serif"
     assert f"@import url('{ui.FONT_URL}')" in ui.CSS and f"font-family: {ui.FONT_STACK}" in ui.CSS
     assert CM_REPO in ui.CSS and CM_CSS in ui.CSS
+
+
+def test_faq_has_nine_complete_entries():
+    assert len(ui.FAQ) == 9
+    for question, answer in ui.FAQ:
+        assert question.strip().endswith("?") and answer.strip()
+
+
+def test_hero_html_has_only_the_title_and_the_scroll_cue():
+    markup = ui.hero_html()
+    assert "FIRE Planner" in markup and 'class="fp-splash"' in markup and "fp-splash-cue" in markup
+    assert "<button" not in markup and "<p>" not in markup and "<p " not in markup

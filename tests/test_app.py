@@ -103,6 +103,46 @@ def test_preset_reaches_summary_and_start_over_returns_to_the_universe(app):
     assert [h.value for h in app.subheader] == ["Investment universe"]
 
 
+# ----------------------------------------------------------------------------- FAQ and opening splash
+import ui_style as ui  # noqa: E402
+
+
+def splash_shown(at) -> bool:
+    return any('class="fp-splash"' in m.value for m in at.markdown)
+
+
+def snapshot(at) -> dict:
+    return {k: at.session_state[k] for k in at.session_state.filtered_state if not str(k).startswith("_")}
+
+
+@pytest.mark.parametrize("step", [UNIVERSE, WELCOME, WEALTH, PREFS, ASSUMPTIONS, SUMMARY, RESULTS])
+def test_faq_opens_on_every_screen_without_changing_the_state(app, monkeypatch, step):
+    app.session_state["step"] = step
+    app.run()
+    calls = count_resampling(monkeypatch)
+    before = snapshot(app)
+    button(app, "FAQ").click().run()
+    assert not app.exception and not app.error
+    assert [e.label for e in app.expander][-len(ui.FAQ):] == [q for q, _ in ui.FAQ]
+    assert app.session_state["step"] == step and snapshot(app) == before
+    assert calls == []                                  # no resampling (cache key unchanged)
+
+
+def test_splash_only_on_the_landing_screen(app):
+    app.run()
+    assert splash_shown(app)
+    button(app, "Let's start").click().run()
+    assert app.session_state["step"] == WELCOME and not splash_shown(app)
+    button(app, "Back").click().run()                   # landing again, without the splash
+    assert app.session_state["step"] == UNIVERSE and not splash_shown(app)
+    for step in (WELCOME, WEALTH, SUMMARY, RESULTS):
+        app.session_state["step"] = step
+        app.run()
+        assert not splash_shown(app)
+    button(app, "Start over").click().run()             # Start over shows it again
+    assert app.session_state["step"] == UNIVERSE and splash_shown(app)
+
+
 def test_wealth_question_wording(app):
     app.session_state["step"] = WEALTH
     app.run()

@@ -2,7 +2,7 @@
 Nothing in here computes anything; it only decides how results look.
 """
 from __future__ import annotations
-from typing import Callable, Dict, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import html
 import json
 
@@ -169,7 +169,7 @@ padding: 0 2.5rem 5rem 2.5rem;
 background: {ACCENT_BURGUNDY};
 width: 100vw;
 position: relative;
-left: 50%;
+left: calc(50% + var(--fp-shift, 0px));
 right: 50%;
 margin-left: -50vw;
 margin-right: -50vw;
@@ -268,7 +268,7 @@ color: var(--muted);
 margin-bottom: 0.45rem;
 }}
 /* Main content appears softly, without changing the DOM/content */
-[data-testid="stMainBlockContainer"] > div > div > div:not(.st-key-fp_hero) {{
+[data-testid="stMainBlockContainer"] > div > div > div:not(.st-key-fp_hero):not(.st-key-fp_faq) {{
 animation: fpFadeUp 480ms 80ms var(--ease) both;
 }}
 /* Cards / bordered Streamlit containers: pale grey, flat, institutional */
@@ -548,6 +548,116 @@ box-shadow: 0 6px 16px rgba(17,17,17,0.04);
 [data-testid="stExpander"] summary p {{ font-size: 1rem; font-weight: 500; color: var(--ink); }}
 /* Alerts */
 [data-testid="stAlert"], [data-testid="stAlertContainer"] {{ border-radius: {CARD_RADIUS} !important; }}
+/* FAQ: round burgundy button fixed on the right edge, on every screen (st.button key="fp_faq").
+   Fixed elements must have no transformed ancestor: the button's own container is excluded from the
+   fade-in animation above, and it is placed with top/right only (no transform). */
+.st-key-fp_faq {{
+position: fixed !important;
+right: 1rem;
+top: calc(50% - 1.9rem);
+z-index: 999990;
+width: auto !important;
+animation: none !important;
+}}
+.st-key-fp_faq button {{
+width: 3.8rem !important;
+height: 3.8rem !important;
+min-height: 0 !important;
+padding: 0 !important;
+border-radius: 50% !important;
+background: {ACCENT_BURGUNDY} !important;
+border: 2px solid {HERO_TEXT} !important;
+box-shadow: 0 6px 16px rgba(17, 17, 17, 0.18);
+display: flex; flex-direction: column; align-items: center; justify-content: center;
+}}
+.st-key-fp_faq button::before {{
+content: "?";
+font-family: {FONT_SERIF};
+font-size: 1.7rem;
+font-weight: 700;
+line-height: 1;
+color: {HERO_TEXT};
+}}
+.st-key-fp_faq button p, .st-key-fp_faq button div, .st-key-fp_faq button span {{
+color: {HERO_TEXT} !important;
+font-size: 0.62rem !important;
+font-weight: 600 !important;
+letter-spacing: 0.08em;
+line-height: 1.1 !important;
+white-space: nowrap !important;
+margin: 0 !important;
+}}
+.st-key-fp_faq button:hover {{
+background: {ACCENT_BURGUNDY} !important;
+border-color: {HERO_TEXT} !important;
+box-shadow: 0 10px 24px rgba(17, 17, 17, 0.24);
+}}
+/* room for the button: below this width the content would reach the right edge. The extra padding is
+   kept in --fp-shift so the full-bleed burgundy blocks (header, splash) stay centred on the viewport. */
+@media (max-width: 1260px) {{
+[data-testid="stMainBlockContainer"], .block-container {{ padding-right: 5.2rem; --fp-shift: 1.35rem; }}
+}}
+@media (max-width: 720px) {{
+.st-key-fp_faq {{ right: 0.5rem; top: calc(50% - 1.5rem); }}
+.st-key-fp_faq button {{ width: 3rem !important; height: 3rem !important; }}
+.st-key-fp_faq button::before {{ font-size: 1.15rem; }}
+.st-key-fp_faq button p {{ font-size: 0.55rem !important; }}
+[data-testid="stMainBlockContainer"], .block-container {{ padding-right: 4rem; --fp-shift: 1.5rem; }}
+}}
+/* FAQ panel (st.dialog): app fonts, rounded */
+div[role="dialog"] {{ border-radius: {CARD_RADIUS} !important; }}
+/* the dialog title is its first child (Streamlit renders it as a plain div, not a heading) */
+div[role="dialog"] > div:first-child, div[role="dialog"] > div:first-child * {{
+font-family: {FONT_SERIF} !important; font-size: 1.6rem !important; font-weight: 600 !important;
+letter-spacing: -0.01em; color: var(--ink) !important;
+}}
+div[role="dialog"] [data-testid="stExpander"] p {{ font-family: {FONT_STACK}; }}
+/* Opening splash (landing screen only, part of the page flow): full-viewport burgundy, title centred */
+.fp-splash {{
+position: relative;
+z-index: 1;            /* above the upward burgundy shadow of the header that follows it */
+width: 100vw;
+margin-left: calc(50% - 50vw + var(--fp-shift, 0px));
+margin-top: -1rem;
+height: 100vh;
+height: 100svh;
+box-sizing: border-box;
+display: flex;
+align-items: center;
+justify-content: center;
+padding: 4rem 1.5rem;
+background: {ACCENT_BURGUNDY};
+box-shadow: 0 -6rem 0 0 {ACCENT_BURGUNDY};
+}}
+.fp-splash-title {{
+font-family: {FONT_SERIF} !important;
+font-size: clamp(3rem, 9vw, 7.5rem);
+font-weight: 400;
+line-height: 1.05;
+letter-spacing: -0.015em;
+color: {HERO_TEXT};
+text-align: center;
+overflow-wrap: break-word;
+max-width: 100%;
+}}
+@keyframes fpBounce {{
+0%, 100% {{ transform: translate(-50%, 0); }}
+50% {{ transform: translate(-50%, 8px); }}
+}}
+.fp-splash-cue {{
+position: absolute;
+left: 50%;
+bottom: 1.6rem;
+width: 2rem;
+height: 2rem;
+opacity: 0.7;
+animation: fpBounce 2.4s ease-in-out infinite;
+}}
+.fp-splash-cue svg {{ display: block; width: 100%; height: 100%; }}
+/* the header's upward shadow (it covers the gap above it) would paint over the bottom of the splash */
+.stApp:has(.fp-splash) .st-key-fp_hero {{ box-shadow: none; }}
+/* on the splash screen the fixed Streamlit header melts into the burgundy */
+.stApp:has(.fp-splash) header[data-testid="stHeader"] {{ background: {ACCENT_BURGUNDY} !important; box-shadow: none !important; }}
 /* Accessibility */
 @media (prefers-reduced-motion: reduce) {{
 *, ::before, ::after {{
@@ -686,6 +796,67 @@ def rotator_html(lead: str) -> str:
                      ("__SLIDES__", body), ("__DOTS__", dots)):
         out = out.replace(key, val)
     return out
+
+
+# ----------------------------------------------------------------------------- opening splash and FAQ
+SPLASH_TITLE = "FIRE Planner"
+_CHEVRON = (f'<svg viewBox="0 0 24 24" fill="none" stroke="{HERO_TEXT}" stroke-width="1.5" '
+            f'stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 12 16 19 9"/></svg>')
+
+
+def hero_html(title: str = SPLASH_TITLE) -> str:
+    """Full-viewport burgundy opening block of the landing screen: the title and a scroll cue only."""
+    return (f'<section class="fp-splash" aria-label="{html.escape(title)}">'
+            f'<div class="fp-splash-title" role="heading" aria-level="1">{html.escape(title)}</div>'
+            f'<div class="fp-splash-cue" aria-hidden="true">{_CHEVRON}</div></section>')
+
+
+# (question, answer) of the FAQ panel. Edit the texts here, in one place.
+FAQ: List[Tuple[str, str]] = [
+    ("Why don't you invest in Swiss bonds?",
+     "Swiss Confederation bonds are very safe, but today they yield very little: after inflation their "
+     "return is close to zero, sometimes negative. In our portfolio the prudent part is held in US bonds "
+     "with currency hedging. Thanks to the hedge, their return in francs is close to that of a Swiss bond, "
+     "plus the extra yield that US bonds have historically offered. In addition, for ETFs listed in Zurich "
+     "we do not have complete data (dividends included) before 2013. Adding Swiss bonds is a possible "
+     "future development."),
+    ("What is the safe withdrawal rate, and why 4%?",
+     "It is the share of your wealth that you plan to spend each year once you reach financial "
+     "independence. 4% is a widely used rule, but it was studied for retirements of about 30 years. If you "
+     "plan to stop working very early, a lower rate (3-3.5%) is more prudent: the capital you need is "
+     "higher, but the risk of running out of money is lower. You can change it in the questionnaire."),
+    ('What does "probability of FIRE" mean?',
+     "We simulate 10,000 possible future paths of the markets and count in how many of them your wealth "
+     "reaches the FIRE capital at the age you chose. A 75% probability means the goal is reached in 3 "
+     "scenarios out of 4. It is not a guarantee: it is an estimate based on assumptions."),
+    ("Why does the portfolio become more prudent over time?",
+     "At the beginning you still have many years of saving ahead: if markets fall, you have time and new "
+     "contributions to recover. As you get closer to your goal you have more to lose and less time to "
+     "recover, so the portfolio gradually reduces its risk. This path is called the glide path and you can "
+     "follow it in the Portfolio tab."),
+    ("Why not put everything in the investment that returned the most?",
+     "Because the past does not guarantee the future. Concentrating everything on what did best means "
+     "betting that it will keep doing so. Our method repeats the optimisation on 1,000 plausible scenarios "
+     "and averages the results: the outcome is a more diversified and more stable portfolio."),
+    ("Why is gold limited to 15% and every investment to 30%?",
+     "For diversification: no single asset class should dominate the portfolio. Gold had an exceptional "
+     "return over the last twenty years, but it pays neither dividends nor interest, so we do not want the "
+     "optimisation to give it too much weight. If you have different preferences, you can set your own "
+     "minimums and maximums."),
+    ("Can I exclude an asset class or require a minimum share?",
+     'Yes. By answering "Yes" to the question about investment preferences, you can choose a minimum and a '
+     "maximum for each asset class. With a maximum of 0% the class is excluded. The app checks that your "
+     "rules are compatible before computing the plan."),
+    ("What is currency hedging, and should I turn it on?",
+     "Most of our ETFs are in US dollars. If the dollar loses value against the franc, you lose money even "
+     "when the investments go up. Hedging removes almost all of this risk. In exchange, you give up the "
+     "difference between US and Swiss interest rates, which has been between one and two percentage points "
+     "per year on average. It is on by default: it makes the portfolio more stable, especially the bond "
+     "part."),
+    ("Are the expected returns guaranteed?",
+     "No. They are historical averages from 2004 to today, a period that was particularly favourable for "
+     "US equities and gold, so they are probably optimistic."),
+]
 
 
 def header(title: str, lead: str) -> None:

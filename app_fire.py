@@ -41,7 +41,7 @@ DEFAULTS: Dict = dict(PRESETS["Mid career (40)"], name="", swr=4.0, infl=1.0,
 NO_PREF, OWN_PREF = "No preference", "Yes"
 PREF_QUESTION = "Do you have preferences about where you would like to be invested?"
 DEFAULT_LOWER, DEFAULT_UPPER = (tuple(float(v) for v in b) for b in opt.weight_bounds(TICKERS))
-DEFAULTS.update(prefs=NO_PREF, rules=None, risk_manual=False,
+DEFAULTS.update(prefs=NO_PREF, rules=None, risk_manual=False, splash=True,
                 **{f"lo_{t}": round(lo * 100, 6) for t, lo in zip(TICKERS, DEFAULT_LOWER)},
                 **{f"hi_{t}": round(hi * 100, 6) for t, hi in zip(TICKERS, DEFAULT_UPPER)})
 DEFAULT_RULES_TEXT = (f"At most {opt.CONFIG['max_weight']:.0%} in any asset class, at most "
@@ -181,6 +181,32 @@ def init_state() -> None:
 
 def go_to(step: int) -> None:
     st.session_state["step"] = step
+
+
+def start_questionnaire() -> None:
+    """"Let's start": the opening splash is not shown again (e.g. after Back from Welcome)."""
+    st.session_state["splash"] = False
+    go_to(WELCOME)
+
+
+def start_over() -> None:
+    """"Start over": back to the landing screen, with its opening splash."""
+    st.session_state["splash"] = True
+    go_to(UNIVERSE_STEP)
+
+
+@st.dialog("Frequently asked questions", width="large")
+def faq_dialog() -> None:
+    """FAQ panel: one collapsed expander per question. Opening or closing it changes no answer."""
+    for question, answer in ui.FAQ:
+        with st.expander(question):
+            st.markdown(answer)
+
+
+def faq_button() -> None:
+    """Round FAQ button fixed on the right edge (styled in ui_style.py), on every screen."""
+    if st.button("FAQ", key="fp_faq"):
+        faq_dialog()
 
 
 def apply_preset(name: str) -> None:
@@ -371,7 +397,7 @@ def universe_screen() -> None:
         st.markdown("**Why these investments**")
         st.markdown("\n".join(f"- {reason}" for reason in WHY_UNIVERSE))
     _, _, start = st.columns([1, 2.5, 1])
-    start.button("Let's start", type="primary", on_click=go_to, args=(WELCOME,), width="stretch",
+    start.button("Let's start", type="primary", on_click=start_questionnaire, width="stretch",
                  key="fp_start")
 
 
@@ -861,6 +887,9 @@ def what_if(profile: fire.ClientProfile, sim: fire.WealthSimulation, grid: fire.
 # ----------------------------------------------------------------------------- main
 def main() -> None:
     init_state()
+    faq_button()
+    if st.session_state["step"] == UNIVERSE_STEP and st.session_state["splash"]:
+        st.markdown(ui.hero_html(), unsafe_allow_html=True)          # opening splash, landing only
     ui.header(
         "FIRE Planner",
         "<strong>FIRE</strong> (<em>Financial Independence, Retire Early</em>) means building enough "
@@ -918,7 +947,7 @@ def main() -> None:
     if name:
         head.subheader(f"{name}, here is your plan", anchor=False)
     top1.button("Change my answers", on_click=go_to, args=(SUMMARY,), width="stretch", key="fp_change")
-    top2.button("Start over", on_click=go_to, args=(UNIVERSE_STEP,), width="stretch", key="fp_restart")
+    top2.button("Start over", on_click=start_over, width="stretch", key="fp_restart")
 
     profile = profile_from_state()
     errors, warns = fire.validate_profile(profile)

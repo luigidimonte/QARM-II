@@ -8,6 +8,10 @@ The app opens on an **Investment universe** screen: the 9 ETFs (ticker, name, as
 - **Portfolio**: today's allocation, how the portfolio changes over time (animated glide path) and the trades after the first year.
 - **Probability of FIRE**: the chance of reaching the FIRE capital by the target age, the distribution of wealth at that age, and a *What if* comparison (savings rate, target age; *Reset to initial answers* restores the questionnaire values).
 
+**Opening splash**: the landing screen starts with a full-screen burgundy block with the title *FIRE Planner* and a scroll cue; it is shown only on the landing screen (on first load and after *Start over*), not after *Back* from Welcome.
+
+**FAQ**: a round *? FAQ* button fixed on the right edge, on every screen, opens a panel of frequently asked questions (texts in `ui_style.FAQ`); opening or closing it changes no answer and recomputes nothing.
+
 ## Assumptions and methodology
 
 All amounts are in **today's CHF** (real terms). Returns are real CHF returns, so nothing is inflated or deflated by hand elsewhere: inflation enters only through the CPI deflation of past returns and through the real risk-free rate used to discount future savings.
