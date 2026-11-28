@@ -119,6 +119,140 @@ def show_table(df: pd.DataFrame, formats: Optional[Dict[str, Callable]] = None,
 
 # ----------------------------------------------------------------------------- CSS
 
+# ----------------------------------------------------------------------------- opening hero (CSS)
+# On the first landing screen the classic burgundy header (fp_hero) starts 100svh tall with its content
+# (fp_head: title row + rotating facts) at the bottom, under the opening hero (hero_html). Scrolling
+# brings fp_head up natively until it sits where the classic header sits: from there the page is the
+# classic first screen. fp_head is the subject of a view timeline (--fp-collapse); its "contain" range
+# runs exactly from the first frame (fp_head at the bottom of the screen) to the lock (fp_head at the
+# top), so no height needs to be measured. Everything else follows that timeline: the headline fades
+# out and rises, the slanted edge flattens, the header content fades in, the wordmark hands over to the
+# header title and Streamlit's fixed top bar reappears at the lock. Without scroll-driven animations
+# hero_js does the same from scroll events; with reduced motion, or if neither runs, the classic header
+# is shown and the hero is hidden.
+def _hero_layout(scope: str) -> str:
+    return """
+__S__ [data-testid="stMain"] { overflow-x: hidden; }
+__S__ .st-key-fp_hero {
+min-height: 100vh;
+min-height: 100svh;
+justify-content: flex-end;
+padding-top: 0;
+padding-bottom: 0;
+overflow: clip;
+box-shadow: none;
+}
+__S__ .st-key-fp_head { padding-top: 3.6rem; padding-bottom: 1.4rem; }
+@media (max-width: 720px) {
+__S__ .st-key-fp_head { padding-top: 3.2rem; padding-bottom: 1.2rem; }
+}
+__S__ [data-testid="stElementContainer"]:has(.fp-curtain) {
+display: block;
+position: absolute;
+inset: 0;
+z-index: 1;
+margin: 0;
+pointer-events: none;
+animation: none;
+}
+""".replace("__S__", scope)
+
+
+_HERO_EASE = "cubic-bezier(0.22, 1, 0.36, 1)"
+
+
+def _hero_timeline(selector: str, keyframes: str, start: str, end: str, ease: str = _HERO_EASE) -> str:
+    return (f"{selector} {{ animation: {keyframes} linear both; animation-timing-function: {ease}; "
+            f"animation-timeline: --fp-collapse; animation-range: contain {start} contain {end}; }}\n")
+
+
+_CSS_SCOPE = ".stApp:has(.fp-curtain)"
+_JS_SCOPE = ".stApp:has(.fp-curtain.fp-js)"
+HERO_CSS = ("""
+/* ---------------------------------------------------------------- opening hero (see _hero_layout) */
+[data-testid="stElementContainer"]:has(.fp-curtain) { display: none; }
+.fp-curtain { position: absolute; inset: 0; }
+.fp-wordmark {
+position: sticky;
+top: 0;
+height: 60px;
+display: flex;
+align-items: center;
+padding: 0 clamp(1.25rem, 4vw, 3rem);
+font-family: __FONT__ !important;
+font-size: 1.2rem;
+font-weight: 600;
+letter-spacing: -0.01em;
+color: __WHITE__;
+}
+.fp-headline {
+position: absolute;
+left: 20%;
+right: 1.5rem;
+top: 24vh;
+top: 24svh;
+margin: 0;
+font-family: __FONT__ !important;
+font-size: clamp(2.5rem, 6vw, 5.5rem);
+font-weight: 700;
+line-height: 1.04;
+letter-spacing: -0.02em;
+color: __WHITE__;
+overflow-wrap: break-word;
+}
+.fp-headline span { display: block; }
+.fp-cue {
+position: absolute;
+left: 0;
+right: 0;
+bottom: calc(4vh + 1.4rem);         /* above the slanted edge (8vh at the right, 4vh in the middle) */
+display: flex;
+justify-content: center;
+opacity: 0.7;
+}
+.fp-chevron { width: 1.6rem; height: 1.6rem; animation: fpBounce 2.4s ease-in-out infinite; }
+.fp-chevron svg { display: block; width: 100%; height: 100%; }
+@keyframes fpBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(7px); } }
+@keyframes fpHeroIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fpHeroOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fpCueOut { from { opacity: 0.7; } to { opacity: 0; } }
+@keyframes fpHeadlineOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate3d(0, -6vh, 0); } }
+@keyframes fpSlant {
+from { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8vh), 0 100%); }
+to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+}
+@keyframes fpRevealUp { from { opacity: 0; transform: translate3d(0, 24px, 0); } to { opacity: 1; transform: none; } }
+@media (max-width: 720px) {
+.fp-headline { left: 1.5rem; }
+.fp-wordmark { padding: 0 1.5rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+@supports (animation-timeline: view()) {
+""" + _hero_layout(_CSS_SCOPE)
+    + f"{_CSS_SCOPE} {{ timeline-scope: --fp-collapse; }}\n"
+    + f"{_CSS_SCOPE} .st-key-fp_head {{ view-timeline: --fp-collapse block; }}\n"
+    + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_head", "fpHeroIn", "35%", "95%")
+    + _hero_timeline(f"{_CSS_SCOPE} .fp-headline", "fpHeadlineOut", "0%", "55%")
+    + _hero_timeline(f"{_CSS_SCOPE} .fp-cue", "fpCueOut", "0%", "6%", "linear")
+    + _hero_timeline(f"{_CSS_SCOPE} .fp-wordmark", "fpHeroOut", "78%", "97%", "linear")
+    + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_hero", "fpSlant", "0%", "100%")
+    + _hero_timeline(f"{_CSS_SCOPE} .st-key-fp_hero::after", "fpHeroIn", "85%", "97%", "linear")
+    + _hero_timeline(f'{_CSS_SCOPE} header[data-testid="stHeader"]', "fpHeroIn", "96%", "98%", "linear")
+    + f"""/* the ETF rows and the other landing elements fade up as they scroll into view */
+{_CSS_SCOPE} .st-key-fp_quiz tbody tr,
+{_CSS_SCOPE} .st-key-fp_quiz [data-testid="stElementContainer"]:not(:has(table)) {{
+animation: fpRevealUp linear both; animation-timing-function: {_HERO_EASE};
+animation-timeline: view(); animation-range: entry 5% entry 80%;
+}}
+}}
+@supports not (animation-timeline: view()) {{
+""" + _hero_layout(_JS_SCOPE)
+    + f"{_JS_SCOPE} .st-key-fp_hero::after {{ animation: none; opacity: var(--fp-line, 1); }}\n"
+    + """}
+}
+""").replace("__FONT__", SPLASH_FONT).replace("__WHITE__", HERO_TEXT)
+
+
 CSS = f"""
 <style>
 @import url('https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/font/Serif/cmun-serif.css');
@@ -227,15 +361,17 @@ height: 100%;
 display: block;
 }}
 .st-key-fp_hero .fp-hero-title {{
-font-family: 'Times New Roman', Times, Georgia, serif !important;
+font-family: {SPLASH_FONT} !important;
 font-size: clamp(2.7rem, 4.6vw, 4.3rem) !important;
-font-weight: 400 !important;
+font-weight: 600 !important;
 color: {HERO_TEXT} !important;
 margin: 0 !important;
-letter-spacing: -0.015em;
+letter-spacing: -0.02em;
 overflow-wrap: anywhere;
 line-height: 1.02;
 }}
+/* header content (title row + rotating facts): one block, no gap, so the hero can align it */
+.st-key-fp_head {{ gap: 0 !important; }}
 .st-key-fp_quiz {{
 width: 100%;
 max-width: 820px;
@@ -615,153 +751,6 @@ letter-spacing: -0.01em; color: var(--ink) !important;
 }}
 div[role="dialog"] [data-testid="stExpander"] p {{ font-family: {FONT_STACK}; }}
 
-/* ---------------------------------------------------------------- opening hero ("curtain reveal")
-   Shown once per session on the landing screen (hero_html). Without JavaScript, or with reduced motion,
-   it is a plain full-height burgundy block that scrolls away. hero_js adds .is-live: the block becomes a
-   scroll runway with a sticky stage whose children are driven by the scroll progress (transform/opacity,
-   plus the card's radius and clip-path). On this screen the page is full width (width: 100%, no viewport-width units). */
-.stApp:has([data-fp-hero]) [data-testid="stMain"] {{ overflow-x: hidden; }}
-.stApp:has([data-fp-hero]) [data-testid="stMainBlockContainer"] {{
-max-width: none; padding-left: 0; padding-right: 0;
-}}
-.stApp:has([data-fp-hero]) .st-key-fp_hero {{
-width: 100% !important; max-width: 100% !important; left: 0; right: auto; margin-left: 0; margin-right: 0;
-box-shadow: none; position: relative; z-index: 2;
-}}
-.stApp:has([data-fp-hero]) .st-key-fp_quiz {{
-box-sizing: border-box; max-width: calc(820px + 5rem); padding: 0 2.5rem; position: relative; z-index: 2;
-}}
-@media (max-width: 720px) {{
-.stApp:has([data-fp-hero]) .st-key-fp_quiz {{ padding: 0 1rem; }}
-}}
-/* the fixed Streamlit header melts away: the burgundy runs to the top edge */
-.stApp:has([data-fp-hero]) header[data-testid="stHeader"] {{
-background: transparent !important; box-shadow: none !important; pointer-events: none;
-}}
-/* the hero's own element container: no fade-in transform, flush with the top edge */
-[data-testid="stMainBlockContainer"] > div > div > div:has([data-fp-hero]),
-[data-testid="stElementContainer"]:has([data-fp-hero]) {{ animation: none !important; margin-top: -1rem; }}
-/* live: the landing content overlaps the last screen of the runway and is faded in by hero_js, so
-   the end of the runway lands exactly on it (no dead space, no jump) */
-[data-testid="stElementContainer"]:has(.fp-runway.is-live) {{ margin-bottom: -100vh; margin-bottom: -100svh; }}
-.stApp:has(.fp-runway.is-live) .st-key-fp_hero,
-.stApp:has(.fp-runway.is-live) .st-key-fp_quiz {{ animation: none !important; will-change: transform, opacity; }}
-.fp-runway {{ position: relative; width: 100%; }}
-.fp-runway.is-live {{ height: 250vh; height: 250svh; }}
-.fp-stage {{
-position: relative;
-height: 100vh;
-height: 100svh;
-width: 100%;
-overflow: hidden;
-display: flex;
-align-items: center;
-justify-content: center;
-pointer-events: none;
-animation: fpHeroFade 700ms var(--ease) both;
-}}
-.fp-runway.is-live .fp-stage {{ position: sticky; top: 0; animation: none; }}
-@keyframes fpHeroFade {{ from {{ opacity: 0; }} to {{ opacity: 1; }} }}
-.fp-card {{
-position: absolute;
-inset: 0;
-overflow: hidden;
-background: {ACCENT_BURGUNDY};
-transform-origin: 50% 50%;
-will-change: transform, opacity;
-}}
-/* slow, low-contrast drifting glow in a lighter burgundy, plus a faint grain */
-.fp-glow {{
-position: absolute;
-inset: -30%;
-background:
-  radial-gradient(closest-side at 32% 38%, rgba(168, 52, 68, 0.55), rgba(168, 52, 68, 0) 70%),
-  radial-gradient(closest-side at 70% 66%, rgba(140, 36, 52, 0.50), rgba(140, 36, 52, 0) 72%);
-animation: fpDrift 26s ease-in-out infinite alternate;
-will-change: transform;
-}}
-@keyframes fpDrift {{
-0% {{ transform: translate3d(-6%, -4%, 0) rotate(0deg); }}
-50% {{ transform: translate3d(5%, 3%, 0) rotate(6deg); }}
-100% {{ transform: translate3d(-2%, 6%, 0) rotate(-4deg); }}
-}}
-.fp-grain {{
-position: absolute;
-inset: 0;
-opacity: 0.07;
-mix-blend-mode: overlay;
-background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}}
-.fp-title {{
-position: relative;
-z-index: 1;
-margin: 0;
-padding: 0 1.5rem;
-max-width: 100%;
-box-sizing: border-box;
-text-align: center;
-font-family: {SPLASH_FONT} !important;
-font-size: clamp(3rem, 9vw, 8rem);
-font-weight: 700;
-line-height: 1.02;
-letter-spacing: -0.025em;
-color: {HERO_TEXT};
-overflow-wrap: break-word;
-will-change: transform, opacity;
-}}
-.fp-tagline {{
-position: absolute;
-z-index: 1;
-left: 0;
-right: 0;
-top: 58%;
-padding: 0 1.5rem;
-text-align: center;
-font-family: {SPLASH_FONT};
-font-size: clamp(0.95rem, 1.5vw, 1.15rem);
-font-weight: 500;
-letter-spacing: 0.01em;
-color: rgba(255, 255, 255, 0.82);
-opacity: 0;
-will-change: transform, opacity;
-}}
-.fp-cue {{
-position: absolute;
-z-index: 1;
-left: 0;
-right: 0;
-bottom: 1.6rem;
-display: flex;
-flex-direction: column;
-align-items: center;
-gap: 0.35rem;
-color: {HERO_TEXT};
-opacity: 0.7;
-will-change: opacity;
-}}
-.fp-cue span {{
-font-family: {SPLASH_FONT};
-font-size: 0.8rem;
-font-weight: 500;
-font-variant: all-small-caps;
-letter-spacing: 0.22em;
-}}
-.fp-chevron {{ width: 1.6rem; height: 1.6rem; animation: fpBounce 2.4s ease-in-out infinite; }}
-.fp-chevron svg {{ display: block; width: 100%; height: 100%; }}
-@keyframes fpBounce {{
-0%, 100% {{ transform: translateY(0); }}
-50% {{ transform: translateY(7px); }}
-}}
-/* landing elements revealed once by hero_js (IntersectionObserver), staggered */
-.fp-reveal {{
-opacity: 0;
-transform: translate3d(0, 24px, 0);
-transition: opacity 700ms var(--ease), transform 700ms var(--ease);
-}}
-.fp-reveal.fp-in {{ opacity: 1; transform: none; }}
-@media (max-width: 720px) {{
-.fp-runway.is-live {{ height: 200vh; height: 200svh; }}
-}}
 /* Accessibility */
 @media (prefers-reduced-motion: reduce) {{
 *, ::before, ::after {{
@@ -771,7 +760,7 @@ transition-duration: 0.001ms !important;
 scroll-behavior: auto !important;
 }}
 }}
-</style>
+""" + HERO_CSS + """</style>
 """
 
 def inject_css() -> None:
@@ -903,46 +892,44 @@ def rotator_html(lead: str) -> str:
 
 
 # ----------------------------------------------------------------------------- opening hero and FAQ
-HERO_TITLE = "FIRE Planner"
-HERO_TAGLINE = "Plan your path to financial independence"
+HERO_WORDMARK = "FIRE Planner"
+HERO_HEADLINE = ("Financial Independence.", "Retire Early.")
 _CHEVRON = (f'<svg viewBox="0 0 24 24" fill="none" stroke="{HERO_TEXT}" stroke-width="1.5" '
             f'stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 12 16 19 9"/></svg>')
 
 
-def hero_html(title: str = HERO_TITLE, tagline: str = HERO_TAGLINE) -> str:
-    """Opening hero of the landing screen (CSS above). Static and readable on its own; hero_js turns it
-    into the scroll-driven curtain reveal."""
-    return (f'<section class="fp-runway" data-fp-hero aria-label="{html.escape(title)}">'
-            f'<div class="fp-stage">'
-            f'<div class="fp-card"><div class="fp-glow"></div><div class="fp-grain"></div></div>'
-            f'<div class="fp-title" role="heading" aria-level="1">{html.escape(title)}</div>'
-            f'<div class="fp-tagline" aria-hidden="true">{html.escape(tagline)}</div>'
-            f'<div class="fp-cue" aria-hidden="true"><span>Scroll</span>'
-            f'<div class="fp-chevron">{_CHEVRON}</div></div>'
-            f'</div></section>')
+def hero_html(wordmark: str = HERO_WORDMARK, headline: Tuple[str, str] = HERO_HEADLINE) -> str:
+    """Opening hero, placed inside the burgundy header (header(hero=True)); styled by HERO_CSS."""
+    lines = "".join(f"<span>{html.escape(line)}</span>" for line in headline)
+    return (f'<div class="fp-curtain">'
+            f'<div class="fp-wordmark">{html.escape(wordmark)}</div>'
+            f'<div class="fp-headline" role="heading" aria-level="1">{lines}</div>'
+            f'<div class="fp-cue" aria-hidden="true"><div class="fp-chevron">{_CHEVRON}</div></div>'
+            f'</div>')
 
 
-# Runs in a height-0 component iframe (same origin) and drives the hero in the PARENT document. Phases of
-# the scroll progress p over the runway: A 0-0.35 (title, cue fades out after 0.05), B 0.35-0.8 (title
-# shrinks, rises and fades; the burgundy becomes a rounded card with a slanted bottom edge), C 0.8-1
-# (the card lifts away, the landing content rises into place). Inertia: p follows the scroll with a lerp
-# per animation frame. Never blocks native scrolling. One instance at a time (window.__fpHero), cleaned up
-# when the iframe goes away or the hero leaves the page.
+# Fallback for browsers without scroll-driven animations: runs in a height-0 component iframe (same
+# origin) and drives the same collapse in the PARENT document from scroll events (progress p of fp_head
+# from the bottom of the screen to the top, with a light inertia). Does nothing when the CSS version
+# runs or with reduced motion. One instance at a time (window.__fpHero), cleaned up when the iframe goes
+# away or the hero leaves the page. Never blocks native scrolling.
 _HERO_JS = """<!doctype html><html><head><meta charset="utf-8"></head><body><script>
 (function () {
   var P = window.parent, D;
   try { D = P.document; } catch (e) { return; }
   if (P.__fpHero) { try { P.__fpHero.destroy(); } catch (e) {} }
-  var runway = D.querySelector("[data-fp-hero]");
-  if (!runway) return;
-  if (P.matchMedia && P.matchMedia("(prefers-reduced-motion: reduce)").matches) return;   // static block
-  var stage = runway.querySelector(".fp-stage"), card = runway.querySelector(".fp-card"),
-      title = runway.querySelector(".fp-title"), tagline = runway.querySelector(".fp-tagline"),
-      cue = runway.querySelector(".fp-cue");
-  var follow = [D.querySelector(".st-key-fp_hero"), D.querySelector(".st-key-fp_quiz")].filter(Boolean);
-  var LERP = __LERP__, alive = true, raf = 0, cur = 0, target = 0, io = null, revealing = false, items = [];
+  var curtain = D.querySelector(".fp-curtain");
+  if (!curtain) return;
+  if (P.CSS && P.CSS.supports && P.CSS.supports("animation-timeline: view()")) return;      // pure CSS
+  if (!P.matchMedia || !P.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+  var hero = D.querySelector(".st-key-fp_hero"), head = D.querySelector(".st-key-fp_head"),
+      bar = D.querySelector('header[data-testid="stHeader"]');
+  if (!hero || !head) return;
+  var headline = curtain.querySelector(".fp-headline"), cue = curtain.querySelector(".fp-cue"),
+      word = curtain.querySelector(".fp-wordmark");
+  var LERP = __LERP__, alive = true, raf = 0, cur = 0, target = 0;
+  curtain.classList.add("fp-js");
 
-  runway.classList.add("is-live");
   function findScroller() {            // Streamlit scrolls inside its main section, not the window
     var sels = ['[data-testid="stMain"]', "section.main", '[data-testid="stAppViewContainer"]'];
     for (var i = 0; i < sels.length; i++) {
@@ -951,43 +938,33 @@ _HERO_JS = """<!doctype html><html><head><meta charset="utf-8"></head><body><scr
       var oy = P.getComputedStyle(el).overflowY;
       if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight) return el;
     }
-    return null;                        // the window scrolls
+    return null;
   }
   var sc = findScroller(), src = sc || P;
-
   function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   function seg(p, a, b) { return clamp((p - a) / (b - a)); }
-  function outCubic(t) { return 1 - Math.pow(1 - t, 3); }
-  function inOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function ease(t) { return 1 - Math.pow(1 - t, 4); }        // close to cubic-bezier(0.22, 1, 0.36, 1)
 
   function measure() {
-    var top = sc ? sc.getBoundingClientRect().top : 0, vh = sc ? sc.clientHeight : P.innerHeight;
-    var span = runway.offsetHeight - vh;
-    target = span > 0 ? clamp((top - runway.getBoundingClientRect().top) / span) : 1;
+    var top = head.getBoundingClientRect().top - (sc ? sc.getBoundingClientRect().top : 0);
+    var vh = sc ? sc.clientHeight : P.innerHeight, span = vh - head.offsetHeight;
+    target = span > 0 ? clamp(1 - top / span) : 1;
   }
   function render(p) {
-    var b = inOutCubic(seg(p, 0.35, 0.8)), c = outCubic(seg(p, 0.8, 1));
-    cue.style.opacity = String(0.7 * (1 - seg(p, 0.05, 0.12)));
-    title.style.transform = "translate3d(0," + (-16 * b).toFixed(3) + "vh,0) scale(" + (1 - 0.45 * b).toFixed(4) + ")";
-    title.style.opacity = String(1 - outCubic(seg(p, 0.42, 0.78)));
-    var t = seg(p, 0.42, 0.52) * (1 - seg(p, 0.62, 0.72));
-    tagline.style.opacity = String(t);
-    tagline.style.transform = "translate3d(0," + (12 * (1 - seg(p, 0.42, 0.6))).toFixed(2) + "px,0)";
-    var k = 1 - 0.06 * b, slant = 16 * outCubic(seg(p, 0.33, 0.5)) * (1 - inOutCubic(seg(p, 0.55, 0.8)));
-    card.style.transform = "translate3d(0," + (-20 * c).toFixed(3) + "vh,0) scale(" + k.toFixed(4) + ")";
-    card.style.borderRadius = (32 * b / k).toFixed(2) + "px";
-    card.style.clipPath = "polygon(0 0,100% 0,100% " + (100 - slant).toFixed(3) + "%,0 100%)";
-    card.style.opacity = String(1 - outCubic(seg(p, 0.8, 0.92)));     // gone before the content settles
-    for (var i = 0; i < follow.length; i++) {
-      follow[i].style.opacity = String(c);
-      follow[i].style.transform = c >= 1 ? "" : "translate3d(0," + (8 * (1 - c)).toFixed(3) + "vh,0)";
-    }
-    if (p > 0.97) reveal();
+    var h = ease(seg(p, 0, 0.55));
+    headline.style.opacity = String(1 - h);
+    headline.style.transform = "translate3d(0," + (-6 * h).toFixed(3) + "vh,0)";
+    cue.style.opacity = String(0.7 * (1 - seg(p, 0, 0.06)));
+    word.style.opacity = String(1 - seg(p, 0.78, 0.97));
+    head.style.opacity = String(ease(seg(p, 0.35, 0.95)));
+    hero.style.clipPath = "polygon(0 0,100% 0,100% calc(100% - " + (8 * (1 - ease(p))).toFixed(3) + "vh),0 100%)";
+    hero.style.setProperty("--fp-line", String(seg(p, 0.85, 0.97)));
+    if (bar) bar.style.opacity = p >= 0.98 ? "" : String(seg(p, 0.96, 0.98));
   }
   function tick() {
     raf = 0;
     if (!alive) return;
-    if (!runway.isConnected) { destroy(); return; }
+    if (!curtain.isConnected) { destroy(); return; }
     cur += (target - cur) * LERP;
     if (Math.abs(target - cur) < 0.0005) cur = target;
     render(cur);
@@ -995,47 +972,21 @@ _HERO_JS = """<!doctype html><html><head><meta charset="utf-8"></head><body><scr
   }
   function onScroll() {
     if (!alive) return;
-    if (!runway.isConnected) { destroy(); return; }
+    if (!curtain.isConnected) { destroy(); return; }
     measure();
     if (!raf) raf = P.requestAnimationFrame(tick);
   }
-
-  // landing elements: hidden now (the container is faded out anyway), revealed once, staggered
-  var quiz = D.querySelector(".st-key-fp_quiz");
-  if (quiz) {
-    items = [].slice.call(quiz.querySelectorAll('[data-testid="stElementContainer"]')).filter(function (el) {
-      return !el.querySelector('[data-testid="stElementContainer"]') && el.offsetHeight > 0;
-    });
-    items.forEach(function (el) { el.classList.add("fp-reveal"); });
-  }
-  function reveal() {
-    if (revealing) return;
-    revealing = true;
-    if (!items.length) return;
-    if (!P.IntersectionObserver) { items.forEach(function (el) { el.classList.add("fp-in"); }); return; }
-    io = new P.IntersectionObserver(function (entries) {
-      var k = 0;
-      entries.forEach(function (e) {
-        if (!e.isIntersecting) return;
-        e.target.style.transitionDelay = (60 * k++) + "ms";
-        e.target.classList.add("fp-in");
-        io.unobserve(e.target);
-      });
-    }, { root: sc, threshold: 0.05 });
-    items.forEach(function (el) { io.observe(el); });
-  }
-
   function destroy() {
     if (!alive) return;
     alive = false;
     if (raf) P.cancelAnimationFrame(raf);
     src.removeEventListener("scroll", onScroll);
     P.removeEventListener("resize", onScroll);
-    if (io) io.disconnect();
-    follow.forEach(function (el) { el.style.opacity = ""; el.style.transform = ""; });
-    items.forEach(function (el) { el.classList.remove("fp-reveal", "fp-in"); el.style.transitionDelay = ""; });
-    [card, title, tagline, cue].forEach(function (el) { el.removeAttribute("style"); });
-    runway.classList.remove("is-live");
+    [headline, cue, word, head].forEach(function (el) { el.style.opacity = ""; el.style.transform = ""; });
+    hero.style.clipPath = "";
+    hero.style.removeProperty("--fp-line");
+    if (bar) bar.style.opacity = "";
+    curtain.classList.remove("fp-js");
     if (P.__fpHero === api) P.__fpHero = null;
   }
   var api = { destroy: destroy };
@@ -1048,8 +999,8 @@ _HERO_JS = """<!doctype html><html><head><meta charset="utf-8"></head><body><scr
 </script></body></html>"""
 
 
-def hero_js(lerp: float = 0.1) -> str:
-    """Page for st.components.v1.html(..., height=0): the scroll handler of the hero (see _HERO_JS)."""
+def hero_js(lerp: float = 0.12) -> str:
+    """Page for st.components.v1.html(..., height=0): the scroll-event fallback of the hero."""
     return _HERO_JS.replace("__LERP__", json.dumps(lerp))
 
 
@@ -1101,8 +1052,9 @@ FAQ: List[Tuple[str, str]] = [
 ]
 
 
-def header(title: str, lead: str) -> None:
-    """Burgundy header: title, then the rotating intro paragraph / FIRE facts."""
+def header(title: str, lead: str, hero: bool = False) -> None:
+    """Burgundy header: title, then the rotating intro paragraph / FIRE facts. With hero=True (first
+    landing screen) the header starts as the full-screen opening hero and collapses into itself."""
     swiss_flag_svg = (
         f'<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" '
         f'role="img" aria-label="Switzerland">'
@@ -1112,11 +1064,14 @@ def header(title: str, lead: str) -> None:
         f'</svg>'
     )
     with st.container(key="fp_hero"):
-        st.markdown(
-            f'<div class="fp-hero-title-row">'
-            f'<div class="fp-hero-swiss-cross">{swiss_flag_svg}</div>'
-            f'<div class="fp-hero-title">{title}</div>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
-        components.html(rotator_html(lead), height=160)
+        if hero:
+            st.markdown(hero_html(), unsafe_allow_html=True)
+        with st.container(key="fp_head"):
+            st.markdown(
+                f'<div class="fp-hero-title-row">'
+                f'<div class="fp-hero-swiss-cross">{swiss_flag_svg}</div>'
+                f'<div class="fp-hero-title">{title}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+            components.html(rotator_html(lead), height=160)

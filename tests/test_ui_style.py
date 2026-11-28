@@ -55,23 +55,34 @@ def test_faq_has_nine_complete_entries():
         assert question.strip().endswith("?") and answer.strip()
 
 
-def test_hero_html_is_a_static_block_with_title_and_scroll_cue():
+def test_hero_html_has_wordmark_two_line_headline_and_cue():
     markup = ui.hero_html()
-    assert "data-fp-hero" in markup and 'class="fp-stage"' in markup
-    assert ">FIRE Planner</div>" in markup and ">Scroll</span>" in markup and "fp-chevron" in markup
-    assert "is-live" not in markup                      # the scroll-driven mode is switched on by hero_js only
-    assert "<button" not in markup and "<script" not in markup
+    assert '<div class="fp-curtain">' in markup and ">FIRE Planner</div>" in markup
+    assert "<span>Financial Independence.</span><span>Retire Early.</span>" in markup
+    assert "fp-chevron" in markup and "<button" not in markup and "<script" not in markup
 
 
-def test_hero_js_drives_the_parent_document_and_cleans_up():
+def test_hero_collapse_is_pure_css_with_fallbacks():
+    css = ui.HERO_CSS
+    assert "@supports (animation-timeline: view())" in css and "view-timeline: --fp-collapse" in css
+    assert "@media (prefers-reduced-motion: no-preference)" in css          # reduced motion: classic header
+    assert '[data-testid="stElementContainer"]:has(.fp-curtain) { display: none; }' in css   # default hidden
+    assert "@supports not (animation-timeline: view())" in css and ".fp-js" in css    # JS fallback
+    assert "100vw" not in css and "cubic-bezier(0.22, 1, 0.36, 1)" in css
+    assert ui.HERO_CSS in ui.CSS
+
+
+def test_hero_js_is_only_a_fallback_and_cleans_up():
     page = ui.hero_js()
-    assert "<script>" in page and "__LERP__" not in page and "var LERP = 0.1" in page
+    assert "<script>" in page and "__LERP__" not in page and "var LERP = 0.12" in page
+    assert 'CSS.supports("animation-timeline: view()")' in page            # does nothing when CSS runs
     assert "window.parent" in page and '[data-testid="stMain"]' in page
-    assert "prefers-reduced-motion" in page                # static block with reduced motion
-    assert "passive: true" in page and "preventDefault" not in page   # never blocks native scrolling
+    assert "passive: true" in page and "preventDefault" not in page        # never blocks native scrolling
     assert "removeEventListener" in page and "pagehide" in page and "__fpHero" in page
 
 
-def test_splash_title_uses_the_system_font_stack_only():
+def test_splash_texts_and_header_title_use_the_system_font_stack():
     assert ui.SPLASH_FONT.startswith("-apple-system, BlinkMacSystemFont")
-    assert ".fp-title {" in ui.CSS and "100vw" not in ui.CSS[ui.CSS.index("opening hero"):]
+    for rule in (".fp-wordmark {", ".fp-headline {", ".st-key-fp_hero .fp-hero-title {"):
+        block = ui.CSS[ui.CSS.index(rule):]
+        assert f"font-family: {ui.SPLASH_FONT}" in block[:block.index("}")]

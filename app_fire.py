@@ -887,9 +887,7 @@ def what_if(profile: fire.ClientProfile, sim: fire.WealthSimulation, grid: fire.
 # ----------------------------------------------------------------------------- main
 def main() -> None:
     init_state()
-    hero = show_hero()
-    if hero:
-        st.markdown(ui.hero_html(), unsafe_allow_html=True)          # opening hero, first landing only
+    hero = show_hero()                                # opening hero: first landing only, once per session
     ui.header(
         "FIRE Planner",
         "<strong>FIRE</strong> (<em>Financial Independence, Retire Early</em>) means building enough "
@@ -898,12 +896,13 @@ def main() -> None:
         f"Our analysis is built on portfolio optimization across {len(TICKERS)} distinct securities, "
         "progressively lowering risk as you approach your goal. "
         "Enter your details below to uncover your ideal allocation and projected path to FIRE.",
+        hero=hero,
     )
 
     if st.session_state["step"] == UNIVERSE_STEP:     # intro screen: no data download, no computation
         with st.container(key="fp_quiz"):
             universe_screen()
-        if hero:                                      # scroll handler of the hero (height-0 iframe)
+        if hero:                                      # scroll-event fallback of the hero (height-0 iframe)
             components.html(ui.hero_js(), height=0)
         return
 

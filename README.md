@@ -8,7 +8,7 @@ The app opens on an **Investment universe** screen: the 9 ETFs (ticker, name, as
 - **Portfolio**: today's allocation, how the portfolio changes over time (animated glide path) and the trades after the first year.
 - **Probability of FIRE**: the chance of reaching the FIRE capital by the target age, the distribution of wealth at that age, and a *What if* comparison (savings rate, target age; *Reset to initial answers* restores the questionnaire values).
 
-**Opening hero**: once per session, the first landing screen starts with a scroll-driven "curtain reveal": the burgundy *FIRE Planner* title shrinks away, the burgundy becomes a rounded card with a slanted edge and lifts off, and the investment universe rises into place (`ui_style.hero_html`, `ui_style.hero_js`; a static block with reduced motion or without JavaScript). It does not come back after *Let's start*, *Back*, *Change my answers* or *Start over*; a browser refresh starts a new session.
+**Opening hero**: once per session, the first landing screen opens as a full-screen burgundy hero (*FIRE Planner* wordmark, "Financial Independence. Retire Early.", slanted bottom edge) that collapses on scroll into the classic burgundy header, which it then is exactly; pure CSS scroll-driven animation (`ui_style.HERO_CSS`, `hero_html`), with a small JS fallback (`hero_js`) and the classic header with reduced motion. It does not come back after *Let's start*, *Back*, *Change my answers* or *Start over*; a browser refresh starts a new session.
 
 **FAQ**: on the results screen only, a round *? FAQ* button fixed on the right edge opens a panel of frequently asked questions (texts in `ui_style.FAQ`); opening or closing it changes no answer and recomputes nothing.
 

@@ -108,7 +108,7 @@ import ui_style as ui  # noqa: E402
 
 
 def hero_shown(at) -> bool:
-    return any("<section class=\"fp-runway\"" in m.value for m in at.markdown)
+    return any('<div class="fp-curtain">' in m.value for m in at.markdown)
 
 
 def hero_script_shown(at) -> bool:
