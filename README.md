@@ -2,7 +2,7 @@
 
 A Streamlit web app for a **FIRE (Financial Independence, Retire Early)** client. For a client profile, it shows the probability of reaching the FIRE capital by a target age. The money is invested in a constrained mean-variance portfolio whose risk tolerance γ adapts every year.
 
-The client answers a short questionnaire (age, income and expenses, wealth, investment preferences, assumptions) and gets three tabs:
+The app opens on an **Investment universe** screen: the 9 ETFs (ticker, name, asset class, currency) and why they were chosen. It downloads nothing and computes nothing; *Let's start* opens the questionnaire (Welcome with name and example clients, age, income and expenses, the sum the client is willing to invest now, investment preferences, assumptions, summary; the progress bar counts these 7 steps, not the intro screen; *Back* from Welcome and *Start over* return to the intro screen). The client then gets three tabs:
 
 - **Client profile**: the answers used, the FIRE capital, and a fan chart of simulated wealth with sample paths.
 - **Portfolio**: today's allocation, how the portfolio changes over time (animated glide path) and the trades after the first year.
@@ -14,9 +14,9 @@ All amounts are in **today's CHF** (real terms). Returns are real CHF returns, s
 
 ### Data and estimates
 
-- **Universe**: one ETF per asset class, monthly total returns (dividends reinvested) from Yahoo Finance: SPY (US equities), SMICHA.SW (Swiss equities, CHF), EEM (emerging-markets equities), VNQ (US real estate), IEF (sovereign bonds, US Treasuries 7-10y), LQD (corporate bonds, investment grade), TIP (US inflation-linked bonds) and GLD (gold).
+- **Universe**: one ETF per asset class, monthly total returns (dividends reinvested) from Yahoo Finance: SPY (US equities), SMICHA.SW (Swiss equities, CHF), EFA (developed-markets ex-US equities), EEM (emerging-markets equities), VNQ (US real estate), IEF (sovereign bonds, US Treasuries 7-10y), LQD (corporate bonds, investment grade), TIP (US inflation-linked bonds) and GLD (gold).
 - **Swiss equities**: Yahoo has no dividends before 2013 for ETFs listed in Zurich, so before 2013 SMICHA.SW follows the SMI total-return index (SMIC.SW), rescaled to join without a jump.
-- **Sample**: month-end prices on the last common trading day of each month, common sample of all assets, without the current (incomplete) month and without months whose CPI is not published yet. At the time of writing: Dec 2004 - Oct 2026, T = 263 months (the app shows the current window).
+- **Sample**: month-end prices on the last common trading day of each month, common sample of all assets, without the current (incomplete) month and without months whose CPI is not published yet. At the time of writing: Dec 2004 - Oct 2026, T = 263 months (the app shows the current window). GLD (from Nov 2004) sets the start; EFA (from Aug 2001) does not shorten the sample.
 - **Estimates**: μ = 12 × monthly mean and Σ = 12 × monthly covariance of the real CHF returns.
 - **Expected returns are historical estimates** (project assumption). μ is the historical arithmetic mean over the sample window. The window includes a long equity bull market and the gold rally, so μ is optimistic as a forecast. The app labels the expected return "historical estimate".
 
@@ -27,7 +27,7 @@ All amounts are in **today's CHF** (real terms). Returns are real CHF returns, s
 - **Hedging is an approximation**: the cross-currency basis is ignored and the hedge covers 100% of the initial value, not the gain or loss of the month.
 - **Hedge cost and franc drift**: μ of hedged returns contains the average hedge cost over the sample, not today's value; unhedged μ of USD assets contains the past drift of the franc against the dollar, i.e. assumes that it continues.
 - **Hedging impact (Portfolio tab)**: share of the portfolio exposed to USD/CHF with the hedge (0%) and without it (sum of the USD weights of today's portfolio, also in CHF), yearly cost = 1 − (mean monthly carry)^12 over the sample (`data.currency_exposure`, `data.average_hedge_cost`).
-- **Currency risk that stays**: only the USD/CHF leg is hedged. Emerging-market equities (EEM) are traded in USD but keep the risk of their local currencies against the dollar.
+- **Currency risk that stays**: only the USD/CHF leg is hedged. Developed-markets ex-US equities (EFA) and emerging-market equities (EEM) are traded in USD but keep the risk of their local currencies against the dollar.
 - **Inflation**: CHF returns are deflated with the actual Swiss CPI (SNB cube `plkopr`), so inflation-linked bonds, gold and real estate get their real characteristics from the data. TIPS protect against US inflation, not Swiss inflation.
 - The hedging choice is a questionnaire answer; after the plan is shown it is read-only (change it with *Change my answers*).
 
@@ -63,7 +63,7 @@ x*(γ) = argmin_x  ½ x'Σx − γ x'μ    subject to  1'x = 1,  l_i ≤ x_i ≤
 
 Weights at any γ are interpolated linearly between grid points (convex combinations, hence feasible). The risk targets of the plan are hit on this resampled frontier: σ-problem on the averaged weights, with the original Σ.
 
-The resampling and the γ grid are the heavy step (about 1.5 minutes): they are computed **once, when the questionnaire is submitted**, and cached. They depend only on the data sample, the hedging choice, the investment rules, K and the seed (fixed at 42); changing anything else (age, income, expenses, wealth, FIRE age, withdrawal rate, inflation, risk range, the *What if* sliders) never recomputes them.
+The resampling and the γ grid are the heavy step (about 1.5 minutes): they are computed **once, when the questionnaire is submitted**, and cached. They depend only on the data sample, the hedging choice, the investment rules, K and the seed (fixed at 42); changing anything else (age, income, expenses, amount to invest now, FIRE age, withdrawal rate, inflation, risk range, the *What if* sliders) never recomputes them.
 
 ### Dynamic risk tolerance γ_t (project layer)
 
@@ -101,7 +101,7 @@ p̂ = (1/N) Σ_k 1{W_T^(k) ≥ K},       SE = sqrt(p̂ (1 − p̂) / N)
 | Spot rates | The SNB publishes spot rates, so no par-yield conversion is needed | Project layer |
 | USD 1-year rate | Treasury yield from FRED (DGS1), used as the 1-year spot rate | Project layer |
 | Hedging | 1-year forward rolled monthly, no cross-currency basis, 100% of the initial value | Project layer |
-| Remaining currency risk | Only USD/CHF is hedged; EEM keeps its local currencies against the dollar | Project layer |
+| Remaining currency risk | Only USD/CHF is hedged; EFA and EEM keep their local currencies against the dollar | Project layer |
 | Franc drift and hedge cost | μ contains the average of the sample, hedged or unhedged, not today's value | Project layer |
 | Inflation | Returns deflated with the Swiss CPI; TIPS cover US, not Swiss, inflation | Project layer |
 | Expected inflation | Used only in the real risk-free rate | Project layer |
@@ -116,8 +116,8 @@ p̂ = (1/N) Σ_k 1{W_T^(k) ≥ K},       SE = sqrt(p̂ (1 − p̂) / N)
 
 | File | Content |
 |---|---|
-| `app_fire.py` | Streamlit UI only |
-| `data.py` | asset configuration, price download, CHF conversion, hedging, deflation, annualised μ and Σ |
+| `app_fire.py` | Streamlit UI only: investment-universe intro screen, questionnaire, result tabs |
+| `data.py` | asset configuration (the 9 ETFs), price download, CHF conversion, hedging, deflation, annualised μ and Σ |
 | `market.py` | USD/CHF and US 1-year rate (FRED), Confederation curve and Swiss CPI (SNB), risk-free rate |
 | `data/` | local copies used if FRED or the SNB cannot be reached |
 | `optimizer.py` | default rules (`CONFIG`), per-asset bounds and feasibility check, γ-problem, σ-problem, resampling |

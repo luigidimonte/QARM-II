@@ -43,6 +43,7 @@ CARD_RADIUS = "16px"    # corner radius of metric cards, bordered containers, al
 ASSET_COLORS: Dict[str, str] = {
     "SPY": "#1D3557",        # US equities: deep institutional navy
     "SMICHA.SW": "#B82534",  # Swiss equities: Swiss crimson red
+    "EFA": "#5468A8",        # Developed markets ex-US: muted indigo
     "EEM": "#2A7B88",        # Emerging markets: muted teal
     "VNQ": "#C46D4E",        # US real estate: refined terracotta
     "IEF": "#2D6A4F",        # Sovereign bonds: forest green

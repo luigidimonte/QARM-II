@@ -18,7 +18,8 @@ import data  # noqa: E402
 import market as mk  # noqa: E402
 import optimizer as opt  # noqa: E402
 
-PREFS, ASSUMPTIONS, SUMMARY, RESULTS = 4, 5, 6, 7          # questionnaire steps of app_fire.py
+UNIVERSE, WELCOME, WEALTH = 0, 1, 4                         # steps of app_fire.py (0 = intro screen)
+PREFS, ASSUMPTIONS, SUMMARY, RESULTS = 5, 6, 7, 8
 with open(os.path.join(ROOT, "app_fire.py"), encoding="utf8") as _f:   # app_fire runs the app on import
     N_SAMPLE_PATHS = int(re.search(r"^N_SAMPLE_PATHS = (\d+)", _f.read(), re.M).group(1))
 
@@ -26,8 +27,8 @@ with open(os.path.join(ROOT, "app_fire.py"), encoding="utf8") as _f:   # app_fir
 def fake_prices(tickers, start=None):
     rng = np.random.default_rng(0)
     days = pd.bdate_range("2008-01-01", "2024-12-31")
-    mu = np.array([0.10, 0.08, 0.09, 0.08, 0.03, 0.04, 0.03, 0.07]) / 252
-    vol = np.array([0.15, 0.14, 0.22, 0.20, 0.07, 0.08, 0.06, 0.17]) / np.sqrt(252)
+    mu = np.array([0.10, 0.08, 0.08, 0.09, 0.08, 0.03, 0.04, 0.03, 0.07]) / 252
+    vol = np.array([0.15, 0.14, 0.16, 0.22, 0.20, 0.07, 0.08, 0.06, 0.17]) / np.sqrt(252)
     common = rng.normal(size=(len(days), 1))
     rets = mu + vol * (0.5 * common + np.sqrt(0.75) * rng.normal(size=(len(days), len(tickers))))
     return pd.DataFrame(100 * np.cumprod(1 + rets, axis=0), index=days, columns=list(tickers))
@@ -54,6 +55,58 @@ def charts(at):
 def test_app_starts(app):
     app.run()
     assert not app.exception and not app.error
+
+
+# ----------------------------------------------------------------------------- navigation
+def button(at, text):
+    return next(b for b in at.button if b.label == text)
+
+
+def test_landing_is_the_investment_universe_without_computation(app, monkeypatch):
+    downloads = []
+    monkeypatch.setattr(data, "download_prices", lambda *a, **k: downloads.append(a) or fake_prices(*a, **k))
+    calls = count_resampling(monkeypatch)
+    app.run()
+    assert app.session_state["step"] == UNIVERSE and not app.exception
+    assert [h.value for h in app.subheader] == ["Investment universe"]
+    table = next(t.value for t in app.table if "Currency" in t.value.columns)
+    assert list(table.index) == list(data.ASSETS) and len(table) == 9
+    assert table.loc["EFA", "Name"] == "Developed markets ex-US equities" and table.loc["EFA", "Currency"] == "USD"
+    assert table.loc["SMICHA.SW", "Currency"] == "CHF"
+    assert any("Why these investments" in m.value for m in app.markdown)
+    assert not app.get("progress") and downloads == [] and calls == []       # no step count, no computation
+    start = button(app, "Let's start")
+    assert start.proto.type == "primary"
+    start.click().run()
+    assert app.session_state["step"] == WELCOME and not app.exception
+    assert app.get("progress")[0].proto.text.startswith("Step 1 of 7")       # intro not counted
+    button(app, "Back").click().run()
+    assert app.session_state["step"] == UNIVERSE
+
+
+def test_preset_reaches_summary_and_start_over_returns_to_the_universe(app):
+    app.run()
+    button(app, "Let's start").click().run()
+    button(app, "Mid career (40)").click().run()
+    assert app.session_state["step"] == SUMMARY and not app.exception
+    assert app.get("progress")[0].proto.text.startswith("Step 7 of 7")
+    rows = " ".join(m.value for m in app.markdown)
+    assert "Amount to invest now" in rows
+    button(app, "Show my plan").click().run()
+    assert app.session_state["step"] == RESULTS and not app.exception
+    button(app, "Change my answers").click().run()
+    assert app.session_state["step"] == SUMMARY
+    app.session_state["step"] = RESULTS
+    app.run()
+    button(app, "Start over").click().run()
+    assert app.session_state["step"] == UNIVERSE and not app.exception
+    assert [h.value for h in app.subheader] == ["Investment universe"]
+
+
+def test_wealth_question_wording(app):
+    app.session_state["step"] = WEALTH
+    app.run()
+    assert [n.label for n in app.number_input] == ["What is the sum you're willing to invest now (CHF)?"]
 
 
 def test_results_show_probability_fan_chart_and_standard_error(app):
@@ -95,6 +148,7 @@ def test_sample_paths_and_histogram(app):
 
 
 def test_fallback_warnings_are_shown(app):
+    app.session_state["step"] = WELCOME          # the intro screen downloads nothing
     app.run()
     text = " ".join(w.value for w in app.warning)
     assert "using the local copy up to Jul 2025" in text and "DEXSZUS" in text
@@ -257,7 +311,7 @@ def test_sum_of_maxima_below_100_is_blocked(app):
     app.radio(key="_prefs").set_value("Yes").run()
     for t in data.UNIVERSE:
         app.number_input(key=f"_hi_{t}").set_value(10.0).run()
-    assert any("maximum weights add up to only 80%" in e.value for e in app.error)
+    assert any("maximum weights add up to only 90%" in e.value for e in app.error)
     assert next_button(app).disabled
 
 
@@ -391,7 +445,7 @@ def test_zero_wealth_shows_the_target_mix_without_amounts(app):
     assert "Amount" not in table.columns
     weights = table["Weight"].astype(float)
     assert weights.notna().all() and weights.sum() == pytest.approx(1.0)
-    assert "Target mix" in charts(app) and "Total invested" not in charts(app)
+    assert "Target mix" in charts(app) and "Amount to invest now" not in charts(app)
     captions = " ".join(c.value for c in app.caption)
     assert "You start with CHF 0. These weights apply to your first savings" in captions
     assert "Expected return" in captions
@@ -432,4 +486,5 @@ def test_hedging_cards_follow_the_weights_of_today(app, hedged, wealth):
     else:
         assert cost.value == "0%"
     assert "Forward hedge (notional)" not in m
-    assert any("Only the dollar/franc risk is hedged" in c.value for c in app.caption)
+    assert any("Only the dollar/franc risk is hedged" in c.value and "(EFA)" in c.value and "(EEM)" in c.value
+               for c in app.caption)

@@ -56,7 +56,7 @@ def validate_profile(p: ClientProfile) -> Tuple[List[str], List[str]]:
     if p.expenses <= 0:
         errors.append("Yearly expenses must be positive.")
     if p.wealth < 0:
-        errors.append("Current wealth cannot be negative.")
+        errors.append("The amount to invest now cannot be negative.")
     if p.wealth <= 0 and p.savings <= 0:
         errors.append("With no wealth and no savings there is nothing to invest.")
     elif p.savings <= 0:

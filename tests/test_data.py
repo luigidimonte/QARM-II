@@ -124,16 +124,17 @@ def test_validate_returns_flags_problems(monthly):
 
 
 # ----------------------------------------------------------------------------- currency exposure
-TICKERS8 = list(data.ASSETS)
-WEIGHTS8 = np.array([0.30, 0.25, 0.10, 0.05, 0.10, 0.05, 0.05, 0.10])
+TICKERS9 = list(data.ASSETS)
+WEIGHTS9 = np.array([0.30, 0.25, 0.05, 0.05, 0.05, 0.10, 0.05, 0.05, 0.10])
 
 
 def test_currency_exposure_is_the_sum_of_usd_weights():
-    assert WEIGHTS8.sum() == pytest.approx(1.0)
-    usd = sum(w for w, t in zip(WEIGHTS8, TICKERS8) if data.ASSETS[t]["ccy"] == "USD")
+    assert WEIGHTS9.sum() == pytest.approx(1.0)
+    assert TICKERS9[2] == "EFA" and data.ASSETS["EFA"]["ccy"] == "USD"
+    usd = sum(w for w, t in zip(WEIGHTS9, TICKERS9) if data.ASSETS[t]["ccy"] == "USD")
     assert usd == pytest.approx(1.0 - 0.25)                       # everything except SMICHA.SW
-    off = data.currency_exposure(WEIGHTS8, TICKERS8, hedged=False, wealth=200_000)
-    on = data.currency_exposure(WEIGHTS8, TICKERS8, hedged=True, wealth=200_000)
+    off = data.currency_exposure(WEIGHTS9, TICKERS9, hedged=False, wealth=200_000)
+    on = data.currency_exposure(WEIGHTS9, TICKERS9, hedged=True, wealth=200_000)
     for fx in (off, on):                                          # same weights: same "other case"
         assert fx["unhedged"] == pytest.approx(usd) and fx["hedged"] == 0.0
     assert off["current"] == pytest.approx(usd) and off["notional"] == 0.0
@@ -142,9 +143,9 @@ def test_currency_exposure_is_the_sum_of_usd_weights():
 
 
 def test_currency_exposure_without_wealth():
-    fx = data.currency_exposure(WEIGHTS8, TICKERS8, hedged=True, wealth=0.0)
+    fx = data.currency_exposure(WEIGHTS9, TICKERS9, hedged=True, wealth=0.0)
     assert fx["notional"] == pytest.approx(0.75) and fx["notional_chf"] is None
-    assert data.currency_exposure([0, 1, 0, 0, 0, 0, 0, 0], TICKERS8, hedged=True)["notional"] == 0.0
+    assert data.currency_exposure([0, 1, 0, 0, 0, 0, 0, 0, 0], TICKERS9, hedged=True)["notional"] == 0.0
 
 
 def test_average_hedge_cost_is_the_annualised_mean_carry():

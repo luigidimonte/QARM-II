@@ -17,6 +17,7 @@ ASSETS: Dict[str, Dict] = {
     "SPY": dict(name="US equities", asset_class="Equity", ccy="USD"),
     "SMICHA.SW": dict(name="Swiss equities", asset_class="Equity", ccy="CHF",
                       backfill=("SMIC.SW", "2013-01-01")),
+    "EFA": dict(name="Developed markets ex-US equities", asset_class="Equity", ccy="USD"),
     "EEM": dict(name="Emerging markets equities", asset_class="Equity", ccy="USD"),
     "VNQ": dict(name="US real estate (REITs)", asset_class="Real estate", ccy="USD"),
     "IEF": dict(name="Sovereign bonds (US Treasuries 7-10y)", asset_class="Bonds", ccy="USD"),

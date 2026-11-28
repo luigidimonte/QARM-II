@@ -163,16 +163,20 @@ def plan(model: Dict, profile: fire.ClientProfile):
 
 
 # ----------------------------------------------------------------------------- questionnaire
-STEPS = ["Welcome", "Your age", "Income and expenses", "Your wealth", "Investment preferences",
-         "Assumptions", "Summary"]
+# step 0 is the intro screen (investment universe); the questionnaire proper starts at Welcome
+STEPS = ["Investment universe", "Welcome", "Your age", "Income and expenses", "Your wealth",
+         "Investment preferences", "Assumptions", "Summary"]
+UNIVERSE_STEP, WELCOME, AGE, MONEY, WEALTH = (STEPS.index(n) for n in (
+    "Investment universe", "Welcome", "Your age", "Income and expenses", "Your wealth"))
 PREFS, ASSUMPTIONS_STEP = STEPS.index("Investment preferences"), STEPS.index("Assumptions")
 SUMMARY, RESULTS = len(STEPS) - 1, len(STEPS)
+QUIZ_STEPS: List[str] = STEPS[WELCOME:]       # the steps counted by the progress bar
 
 
 def init_state() -> None:
     for k, v in DEFAULTS.items():
         st.session_state.setdefault(k, v)
-    st.session_state.setdefault("step", 0)
+    st.session_state.setdefault("step", UNIVERSE_STEP)
 
 
 def go_to(step: int) -> None:
@@ -314,10 +318,10 @@ def profile_rows(s, gb: Optional[Dict] = None, start_vol: Optional[float] = None
         risk = "default: set from the feasible portfolios when your plan is computed"
     if start_vol is not None:
         risk += f" · your starting volatility {pct(start_vol, 2)} (real)"
-    return [("Age", f"{s['age']} years, goal at {s['target_age']}", 1),
+    return [("Age", f"{s['age']} years, goal at {s['target_age']}", AGE),
             ("Income and expenses", f"{chf(s['income'])} income, {chf(s['expenses'])} expenses "
-                                    f"({chf(s['income'] - s['expenses'])} saved per year)", 2),
-            ("Invested wealth", chf(s["wealth"]), 3),
+                                    f"({chf(s['income'] - s['expenses'])} saved per year)", MONEY),
+            ("Amount to invest now", chf(s["wealth"]), WEALTH),
             ("Investment rules", rules_text(*current_bounds()), PREFS),
             ("Assumptions", f"withdrawal rate {s['swr']:.2f}%, inflation {s['infl']:.2f}%",
              ASSUMPTIONS_STEP),
@@ -339,23 +343,56 @@ def show_risk_free(h: int) -> None:
                    f"{pct(mk.nominal_rate(h, rf.yields), 2)} nominal, {pct(rf.inflation, 2)} inflation.")
 
 
+def universe_table() -> pd.DataFrame:
+    """The ETFs of the universe as listed in data.ASSETS."""
+    return pd.DataFrame({"ETF": TICKERS, "Name": [data.ASSETS[t]["name"] for t in TICKERS],
+                         "Asset class": [data.ASSETS[t]["asset_class"] for t in TICKERS],
+                         "Currency": [data.ASSETS[t]["ccy"] for t in TICKERS]})
+
+
+WHY_UNIVERSE: List[str] = [
+    "One liquid, low-cost ETF per asset class, with total returns (dividends reinvested).",
+    "Equities from the US, Switzerland, developed markets outside the US and emerging markets, for "
+    "geographic diversification.",
+    "Real estate (VNQ) as a real-asset component.",
+    "Government, corporate and inflation-linked bonds (IEF, LQD, TIP) to reduce risk.",
+    f"Gold (GLD) because it moves differently from equities, capped at {opt.CONFIG['max_gold']:.0%} since "
+    f"its historical return in the sample is exceptionally high for an asset without cash flows.",
+    "Everything is converted into real Swiss francs, with optional currency hedging.",
+]
+
+
+def universe_screen() -> None:
+    """Intro screen before the questionnaire: the ETFs the plan invests in and why."""
+    with st.container(border=True):
+        st.subheader("Investment universe", anchor=False)
+        st.write(f"Your plan invests in {len(TICKERS)} exchange-traded funds (ETFs), one per asset class.")
+        ui.show_table(universe_table(), wrap=("Name",))
+        st.markdown("**Why these investments**")
+        st.markdown("\n".join(f"- {reason}" for reason in WHY_UNIVERSE))
+    _, _, start = st.columns([1, 2.5, 1])
+    start.button("Let's start", type="primary", on_click=go_to, args=(WELCOME,), width="stretch",
+                 key="fp_start")
+
+
 def questionnaire(rets: pd.DataFrame) -> None:
     """One question per screen, then a summary; the results are shown after the last step."""
     s = st.session_state
     step = s["step"]
-    st.progress(step / SUMMARY, text=f"Step {step + 1} of {len(STEPS)}  ·  {STEPS[step]}")
+    q = step - WELCOME                            # position in the questionnaire (intro not counted)
+    st.progress(q / (len(QUIZ_STEPS) - 1), text=f"Step {q + 1} of {len(QUIZ_STEPS)}  ·  {STEPS[step]}")
     ok = True
     with st.container(border=True):
-        if step == 0:
+        if step == WELCOME:
             st.subheader("Welcome", anchor=False)
-            st.write(f"Enter your name below to begin the {len(STEPS)}-step questionnaire, or load an "
+            st.write(f"Enter your name below to begin the {len(QUIZ_STEPS)}-step questionnaire, or load an "
                      f"example client.")
             field(st.text_input, "What is your name?", "name", placeholder="Optional")
             st.caption("Or start from an example client.")
             for col, name in zip(st.columns(len(PRESETS)), PRESETS):
                 col.button(name, on_click=choose_preset, args=(name,), width="stretch")
 
-        elif step == 1:
+        elif step == AGE:
             st.subheader("Your age", anchor=False)
             age = field(st.slider, "How old are you?", "age", 18, 75)
             target = field(st.slider, "At what age would you like to be financially independent?",
@@ -366,7 +403,7 @@ def questionnaire(rets: pd.DataFrame) -> None:
             else:
                 st.info(f"Your goal is **{target - age} years** from now.")
 
-        elif step == 2:
+        elif step == MONEY:
             st.subheader("Income and expenses", anchor=False)
             income = field(st.number_input, "Net yearly income (CHF)", "income", 0, 500_000, step=1_000)
             expenses = field(st.number_input, "Yearly expenses (CHF)", "expenses", 5_000, 300_000, step=1_000,
@@ -377,9 +414,9 @@ def questionnaire(rets: pd.DataFrame) -> None:
             if income <= expenses:
                 st.warning("You are not saving anything: wealth can only grow through returns.")
 
-        elif step == 3:
+        elif step == WEALTH:
             st.subheader("Your wealth", anchor=False)
-            wealth = field(st.number_input, "How much have you already invested (CHF)?", "wealth",
+            wealth = field(st.number_input, "What is the sum you're willing to invest now (CHF)?", "wealth",
                            0, 5_000_000, step=10_000)
             if wealth <= 0 and s["income"] <= s["expenses"]:
                 st.error("With no wealth and no savings there is nothing to invest. "
@@ -623,7 +660,7 @@ def donut_chart(x: np.ndarray, tickers: List[str], wealth: Optional[float] = Non
                            hovertemplate="%{customdata} (%{label})<br>%{value:.1%}<extra></extra>"))
     annotations = []
     if wealth is not None:
-        label, value = ("Total invested", chf(wealth)) if wealth > 0 else ("Target mix", "100%")
+        label, value = ("Amount to invest now", chf(wealth)) if wealth > 0 else ("Target mix", "100%")
         annotations.append(dict(
             text=f"<span style='font-size:11px;color:{GREY}'>{label}</span><br><b>{value}</b>",
             x=0.5, y=0.5, showarrow=False, font=dict(size=16, color=NAVY),
@@ -678,7 +715,7 @@ def tab_profile(profile: fire.ClientProfile, sim: fire.WealthSimulation, gb: Dic
             c2.write(text)
     st.caption("Currency hedging, investment rules and the other answers are fixed for this plan. To change "
                "them, use *Change my answers* and show the plan again. Your starting volatility is below the "
-               "maximum risk setting when part of your wealth is already invested: the maximum applies only "
+               "maximum risk setting when you invest part of your wealth now: the maximum applies only "
                "while all of it is still future savings.")
     st.divider()
 
@@ -731,8 +768,9 @@ def hedging_cards(x: np.ndarray, tickers: List[str], wealth: float, hedge_cost: 
                   delta=chf(fx["unhedged"] * wealth) if wealth > 0 else None, delta_color="off")
         c3.metric("Estimated yearly hedging cost", pct(hedge_cost, 2) if hedged else "0%",
                   help=HEDGE_COST_HELP)
-        st.caption("Only the dollar/franc risk is hedged. Emerging-market stocks (EEM) still carry the risk "
-                   "of their own local currencies.")
+        st.caption("Only the dollar/franc risk is hedged. Stocks from developed markets outside the US (EFA) "
+                   "and emerging markets (EEM) still carry the risk of their own local currencies against "
+                   "the dollar.")
 
 
 def tab_portfolio(model: Dict, profile: fire.ClientProfile, path: pd.DataFrame, hedge_cost: float) -> None:
@@ -833,6 +871,11 @@ def main() -> None:
         "Enter your details below to uncover your ideal allocation and projected path to FIRE.",
     )
 
+    if st.session_state["step"] == UNIVERSE_STEP:     # intro screen: no data download, no computation
+        with st.container(key="fp_quiz"):
+            universe_screen()
+        return
+
     lower, upper = current_bounds()
     try:                                              # before any computation
         opt.check_feasibility(TICKERS, rules_config(TICKERS, lower, upper), data.UNIVERSE)
@@ -858,7 +901,7 @@ def main() -> None:
     if st.session_state["step"] < RESULTS:
         with st.container(key="fp_quiz"):
             questionnaire(rets)
-        return                    # not st.stop(): it would skip the clean-up that `field` relies on                   # not st.stop(): it would skip the clean-up that `field` relies on
+        return                    # not st.stop(): it would skip the clean-up that `field` relies on
 
     try:                          # the heavy step: once per submitted set of inputs (cached)
         with st.spinner("Computing your portfolios (1'000 resampled frontiers). This takes about two minutes "
@@ -875,7 +918,7 @@ def main() -> None:
     if name:
         head.subheader(f"{name}, here is your plan", anchor=False)
     top1.button("Change my answers", on_click=go_to, args=(SUMMARY,), width="stretch", key="fp_change")
-    top2.button("Start over", on_click=go_to, args=(0,), width="stretch", key="fp_restart")
+    top2.button("Start over", on_click=go_to, args=(UNIVERSE_STEP,), width="stretch", key="fp_restart")
 
     profile = profile_from_state()
     errors, warns = fire.validate_profile(profile)
